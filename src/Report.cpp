@@ -115,8 +115,12 @@ std::string_view CrashReport::toString() const {
 }
 
 std::string CrashReport::stringify() const {
-    std::string out = m_impl->data.prelude;
-    out += '\n';
+    std::string out;
+
+    if (!m_impl->data.prelude.empty()) {
+        out += m_impl->data.prelude;
+        out += '\n';
+    }
 
     for (auto& section : m_impl->data.sections) {
         out += fmt::format("=== {} ===\n", section.title);
