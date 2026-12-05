@@ -20,6 +20,8 @@ enum class ExceptionKind : uint8_t {
     IllegalInstruction,
     /// A floating point operation failed, such as division by zero or overflow.
     FloatingPoint,
+    /// An integer operation failed, such as division by zero or overflow.
+    Integer,
     /// The stack of the thread overflowed, such as by infinite recursion.
     StackOverflow,
     /// An unhandled C++ exception was thrown
@@ -40,8 +42,11 @@ inline std::string_view format_as(ExceptionKind kind) {
         case ExceptionKind::StackOverflow: return "Stack Overflow";
         case ExceptionKind::CppException: return "C++ Exception";
         case ExceptionKind::Abort: return "Abort";
-        default: return "Other Exception";
+        case ExceptionKind::Integer: return "Integer Exception";
+        case ExceptionKind::Other: break;
     }
+
+    return "Other Exception";
 }
 
 /// Represents a loaded binary image (.exe, .dll, .so, .dylib)
@@ -70,7 +75,7 @@ struct StackFrameDebug {
 /// Represents a single function in the call stack
 struct StackFrame {
     uintptr_t address = 0;
-    /// Borrowed pointer to the image, this must not outlive the crash handler.
+    /// Borrowed pointer to the image, this must not outlive the crash context.
     /// This can be null when an image cannot be determined for this frame.
     Image* image = nullptr;
 
@@ -85,7 +90,7 @@ struct StackFrame {
     uint32_t line = 0;
 
     /// Custom description for the stack frame, e.g. "hook handler" or "JIT frame"
-    /// Can be overriden with a custom Symbolizer.
+    /// Can be overridden with a custom Symbolizer.
     std::string description;
 
     /// Custom application data that can be set via Symbolizer.
@@ -115,6 +120,10 @@ struct ExceptionInfo {
     uint32_t nativeCode = 0;
     /// 0 on Windows, si_code on Unix
     int32_t nativeSubcode = 0;
+    /// May sometimes be set if there's additional information about the root cause of an exception.
+    /// For example during aborts on Windows, this may say more detail such as "pure virtual function called",
+    /// or which function received an invalid parameter.
+    std::string exceptionCause;
 
     /// Address of the faulting instruction
     const void* instructionAddress = nullptr;
@@ -131,7 +140,7 @@ struct CrashContext {
     std::string exceptionDescription;
     std::string threadName;
 
-    /// Invariant: the images and frames must be sorted by ascending address.
+    /// Invariant: the images must be sorted by ascending address.
     /// `sortImages` is provided as a helper for this.
     std::vector<Image> images;
     std::vector<StackFrame> frames;

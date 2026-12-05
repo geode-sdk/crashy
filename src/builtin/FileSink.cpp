@@ -16,7 +16,7 @@ void FileSink::process(CrashReport& report) noexcept {
     auto now = asp::SystemTime::now();
 
     auto name = fmt::format(fmt::runtime(m_options.nameFormat),
-        fmt::arg("datetime", now.toString(true))
+        fmt::arg("datetime", now.format("{:%Y-%m-%d %H-%M-%S}.{:03}"))
     );
     m_savedReportPath = m_directory / name;
 

@@ -3,6 +3,7 @@
 #include "Types.hpp"
 #include "Extensions.hpp"
 #include <span>
+#include <memory>
 #include <asp/fs/Path.hpp>
 
 namespace crashy {
@@ -26,8 +27,6 @@ public:
     /// Returns the process-wide handler, or nullptr if it does not exist
     static CrashHandler* get();
 
-    ~CrashHandler();
-
     // Lifecycle
 
     Result<> install();
@@ -48,7 +47,7 @@ public:
 
     // Platform specific functions
 #ifdef CRASHY_IS_WINDOWS
-    void addSynbolSearchPath(asp::fs::Path path);
+    void addSymbolSearchPath(asp::fs::Path path);
     void addUnwindHook(WindowsUnwindHook* hook);
 #endif
 

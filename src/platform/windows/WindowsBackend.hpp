@@ -15,6 +15,7 @@ struct WalkFrame {
 
 // Used in ExceptionInfo
 struct WindowsExceptionData {
+    /// Note: unlike context this is nullable and may not exist for aborts
     const EXCEPTION_RECORD* exc;
     const CONTEXT* context;
 
@@ -47,9 +48,9 @@ private:
     void captureException(CrashContext& ctx, const RawCrash& rawCrash);
     void captureRegisters(CrashContext& ctx, const CONTEXT& context);
     void captureImages(CrashContext& ctx);
-    void captureStack(CrashContext& ctx, const CONTEXT& context);
+    void captureStack(CrashContext& ctx, const CONTEXT& context, CaptureMode mode, uint8_t skipFrames);
     StackFrame buildStackFrame(CrashContext& ctx, const WalkFrame& frame);
-    std::vector<WalkFrame> captureRawStack(CrashContext& ctx, const CONTEXT& context);
+    std::vector<WalkFrame> captureRawStack(CrashContext& ctx, const CONTEXT& context, CaptureMode mode);
     CustomUnwindEntry lookupCustomFunction(uintptr_t address);
 };
 

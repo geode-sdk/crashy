@@ -24,6 +24,7 @@ bool isDebuggerAttached();
 void breakpoint();
 
 [[noreturn]] void breakpointOrDie();
+[[noreturn]] void hang();
 
 inline void breakpointIfDebug() {
     if (isDebuggerAttached()) {

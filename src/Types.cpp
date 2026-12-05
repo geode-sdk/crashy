@@ -1,5 +1,6 @@
 #include <crashy/Types.hpp>
 #include <util/debug.hpp>
+#include <algorithm>
 
 namespace crashy {
 

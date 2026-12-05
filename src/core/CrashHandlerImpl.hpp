@@ -12,7 +12,6 @@ enum class HandlerState {
     Idle,
     Handling,
     Minimal,
-    Dead,
 };
 
 struct Config {
@@ -36,11 +35,15 @@ public:
         return CrashHandler::get()->m_impl.get();
     }
 
+    /// Used to early return from a handler if an exception should not be caught
+    bool shouldCatch(const RawCrash& raw);
+
     /// Called when a crash happens. This is fully synchronous and thus should be called from the thread that handles the crash.
     /// Some platforms handle the crash on the same thread where it occurred, so it shall be called inline there.
     void onCrash(const RawCrash& raw, const RawCrash* initial = nullptr) noexcept;
 
     void process(CrashContext& ctx, bool minimal);
+    void postProcess();
 
     std::shared_ptr<Config> config() {
         return *m_config.lock();
@@ -68,7 +71,12 @@ public:
 
     asp::SpinLock<std::shared_ptr<Config>> m_config;
     std::unique_ptr<PlatformBackend> m_backend;
-    std::atomic<HandlerState> m_state{HandlerState::Idle};
+
+    struct ConcurrencyState {
+        HandlerState state = HandlerState::Idle;
+        uint64_t handlingThread = 0;
+    };
+    asp::SpinLock<ConcurrencyState> m_concurrency;
 };
 
 }

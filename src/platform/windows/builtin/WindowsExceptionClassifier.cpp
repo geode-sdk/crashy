@@ -109,16 +109,29 @@ static void classifyAccessViolation(CrashContext& ctx, WindowsExceptionData* dat
     );
 }
 
-static void classifyOther(CrashContext& ctx, WindowsExceptionData* data) {
-    // nothing to add
+static bool classifySynthesizedException(CrashContext& ctx, WindowsExceptionData* data) {
+    if (ctx.exception.kind == ExceptionKind::Abort) {
+        if (!ctx.exception.exceptionCause.empty()) {
+            ctx.exceptionDescription = fmt::format("Program aborted: {}", ctx.exception.exceptionCause);
+        } else {
+            ctx.exceptionDescription = "Program aborted";
+        }
+        return true;
+    }
+
+    return false;
 }
 
 bool WindowsExceptionClassifier::classify(CrashContext& ctx, ExceptionInfo& info) noexcept {
     auto data = static_cast<WindowsExceptionData*>(ctx.exception.nativeData);
     CRASHY_ASSERT(data);
 
-    auto code = data->exc->ExceptionCode;
+    auto code = info.nativeCode;
     switch (code) {
+        case 0: {
+            // can happen on abort
+            return classifySynthesizedException(ctx, data);
+        } break;
         case CPP_EXCEPTION_NUMBER: {
             classifyCppException(ctx, data);
         } break;
@@ -129,9 +142,7 @@ bool WindowsExceptionClassifier::classify(CrashContext& ctx, ExceptionInfo& info
             classifyAccessViolation(ctx, data);
         } break;
 
-        default: {
-            classifyOther(ctx, data);
-        } break;
+        default: return false;
     }
 
     return true;

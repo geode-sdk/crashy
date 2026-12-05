@@ -15,7 +15,10 @@ static constexpr size_t MAX_FRAMES = 256;
 
 static ExceptionKind convertExceptionKind(DWORD code) {
     switch (code) {
-        case EXCEPTION_ACCESS_VIOLATION: return ExceptionKind::AccessViolation;
+        case EXCEPTION_ACCESS_VIOLATION:
+        case EXCEPTION_IN_PAGE_ERROR:
+        case EXCEPTION_DATATYPE_MISALIGNMENT:
+            return ExceptionKind::AccessViolation;
         case EXCEPTION_BREAKPOINT: return ExceptionKind::Breakpoint;
         case EXCEPTION_ILLEGAL_INSTRUCTION:
         case EXCEPTION_PRIV_INSTRUCTION:
@@ -28,13 +31,22 @@ static ExceptionKind convertExceptionKind(DWORD code) {
         case EXCEPTION_FLT_STACK_CHECK:
         case EXCEPTION_FLT_UNDERFLOW:
             return ExceptionKind::FloatingPoint;
+        case EXCEPTION_INT_DIVIDE_BY_ZERO:
+        case EXCEPTION_INT_OVERFLOW:
+            return ExceptionKind::Integer;
         case EXCEPTION_STACK_OVERFLOW:
             return ExceptionKind::StackOverflow;
         default: return ExceptionKind::Other;
     }
 }
 
-static RawCrash buildRawCrash(PCONTEXT context, ExceptionKind kind, PEXCEPTION_RECORD exception) {
+static RawCrash buildRawCrash(
+    PCONTEXT context,
+    ExceptionKind kind,
+    PEXCEPTION_RECORD exception,
+    std::string_view detail = "",
+    size_t skipFrames = 0
+) {
     std::span information{
         exception ? exception->ExceptionInformation : nullptr,
         exception ? exception->NumberParameters : 0
@@ -48,8 +60,10 @@ static RawCrash buildRawCrash(PCONTEXT context, ExceptionKind kind, PEXCEPTION_R
         .faultAddress = information.size() > 1 ? (const void*)information[1] : nullptr,
         .nativeContext = context,
         .nativeInfo = exception,
+        .exceptionCause = detail,
         .threadId = GetCurrentThreadId(),
         .threadHandle = (uintptr_t)GetCurrentThread(),
+        .skipFrames = (uint8_t)skipFrames,
     };
 }
 
@@ -64,6 +78,10 @@ static int sehCapture(EXCEPTION_POINTERS** ptrs, EXCEPTION_POINTERS* ep) {
 
 static void report(RawCrash rawCrash) {
     auto handler = CrashHandler::Impl::get();
+    if (!handler->shouldCatch(rawCrash)) {
+        // ignore
+        return;
+    }
 
     EXCEPTION_POINTERS* epRecurse = nullptr;
     __try {
@@ -72,6 +90,9 @@ static void report(RawCrash rawCrash) {
         // crash handler crashed, try a minimal handler
         auto minimal = buildRawCrash(epRecurse);
         minimal.reentryLevel = 2;
+
+        // we always will handle it but call this just so we can update the state
+        handler->shouldCatch(minimal);
 
         __try {
             handler->onCrash(minimal, &rawCrash);
@@ -89,13 +110,18 @@ static LONG WINAPI exceptionHandler(LPEXCEPTION_POINTERS info) {
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
-static void abortHandler(int sig) {
+[[gnu::always_inline]] static void abortHandlerWithMessage(int sig, std::string_view message) {
     CONTEXT ctx{};
     RtlCaptureContext(&ctx);
 
-    report(buildRawCrash(&ctx, ExceptionKind::Abort, nullptr));
+    report(buildRawCrash(&ctx, ExceptionKind::Abort, nullptr, message, 1));
 
+    // abort cannot be ignored, so always terminate
     crashy::breakpointOrDie();
+}
+
+static void abortHandler(int sig) {
+    abortHandlerWithMessage(sig, "abort() was called");
 }
 
 static BOOL WINAPI ctrlHandler(DWORD type) {
@@ -132,17 +158,30 @@ void WindowsBackend::fallbackSink(const CrashReport& report) {
     MessageBoxA(nullptr, text.data(), "Crash!", MB_OK | MB_ICONERROR);
 }
 
+static std::string wideToUtf8(const wchar_t* ptr) {
+    if (!ptr) return "";
+    return asp::fs::Path::fromWide(ptr).string();
+}
+
 Result<> WindowsBackend::install() {
     SetUnhandledExceptionFilter(exceptionHandler);
 
     // some behavior ends up either abort()ing or fastfail()ing, which does not go through seh
     // install manual handlers for it
-    _set_invalid_parameter_handler([](const wchar_t*, const wchar_t*, const wchar_t*, unsigned int, uintptr_t) {
-        abortHandler(SIGABRT);
+    _set_invalid_parameter_handler([](const wchar_t* expression_, const wchar_t* function_, const wchar_t* file_, unsigned int line, uintptr_t) {
+        auto expression = wideToUtf8(expression_);
+        auto function = wideToUtf8(function_);
+        auto file = wideToUtf8(file_);
+
+        if (expression.empty() || function.empty() || file.empty()) {
+            abortHandlerWithMessage(SIGABRT, "Invalid parameter detected");
+        } else {
+            abortHandlerWithMessage(SIGABRT, fmt::format("Invalid parameter detected in {} ({}:{}):\n\n{}", function, file, line, expression));
+        }
     });
 
     _set_purecall_handler([] {
-        abortHandler(SIGABRT);
+        abortHandlerWithMessage(SIGABRT, "Pure virtual function call");
     });
 
     signal(SIGABRT, abortHandler);
@@ -160,7 +199,7 @@ void WindowsBackend::capture(CrashContext& ctx, const RawCrash& raw, CaptureMode
     this->captureException(ctx, raw);
     this->captureRegisters(ctx, *context);
     this->captureImages(ctx);
-    this->captureStack(ctx, *context);
+    this->captureStack(ctx, *context, mode, raw.skipFrames);
 }
 
 using GetThreadDescription_t = decltype(GetThreadDescription);
@@ -172,7 +211,7 @@ void WindowsBackend::captureThreadName(CrashContext& ctx, const RawCrash& rawCra
     if (fn) {
         PWSTR name = nullptr;
         auto hr = fn((void*)rawCrash.threadHandle, &name);
-        if (SUCCEEDED(hr)) {
+        if (SUCCEEDED(hr) && name) {
             ctx.threadName = asp::fs::Path::fromWide(name).string();
             LocalFree(name);
 
@@ -188,10 +227,10 @@ void WindowsBackend::captureThreadName(CrashContext& ctx, const RawCrash& rawCra
 }
 
 void WindowsBackend::captureException(CrashContext& ctx, const RawCrash& rawCrash) {
-    ctx.exception.nativeData = new WindowsExceptionData {
-        .exc = (const EXCEPTION_RECORD*)rawCrash.nativeInfo,
-        .context = (const CONTEXT*)rawCrash.nativeContext,
-    };
+    static WindowsExceptionData data;
+    data.exc = (const EXCEPTION_RECORD*)rawCrash.nativeInfo;
+    data.context = (const CONTEXT*)rawCrash.nativeContext;
+    ctx.exception.nativeData = &data;
 }
 
 void WindowsBackend::captureRegisters(CrashContext& ctx, const CONTEXT& context) {
@@ -293,7 +332,7 @@ CustomUnwindEntry WindowsBackend::lookupCustomFunction(uintptr_t address) {
     return {};
 }
 
-std::vector<WalkFrame> WindowsBackend::captureRawStack(CrashContext& ctx, const CONTEXT& initial) {
+std::vector<WalkFrame> WindowsBackend::captureRawStack(CrashContext& ctx, const CONTEXT& initial, CaptureMode mode) {
     std::vector<WalkFrame> frames;
 
     CONTEXT wcx = initial;
@@ -313,11 +352,16 @@ std::vector<WalkFrame> WindowsBackend::captureRawStack(CrashContext& ctx, const 
         PRUNTIME_FUNCTION fn = nullptr;
 
         // Check custom tables
-        auto custom = this->lookupCustomFunction(pc);
+        CustomUnwindEntry custom{};
+        if (mode == CaptureMode::Full) {
+            custom = this->lookupCustomFunction(pc);
+        }
+
         if (custom.fn) {
             fn = custom.fn;
             imageBase = custom.imageBase;
         } else {
+            // fallback to pdata
             fn = RtlLookupFunctionEntry(pc, &imageBase, &history);
         }
 
@@ -346,8 +390,9 @@ std::vector<WalkFrame> WindowsBackend::captureRawStack(CrashContext& ctx, const 
     return frames;
 }
 
-void WindowsBackend::captureStack(CrashContext& ctx, const CONTEXT& context) {
-    ctx.frames = asp::iter::from(this->captureRawStack(ctx, context))
+void WindowsBackend::captureStack(CrashContext& ctx, const CONTEXT& context, CaptureMode mode, uint8_t skipFrames) {
+    ctx.frames = asp::iter::from(this->captureRawStack(ctx, context, mode))
+        .skip(skipFrames)
         .map([&](const WalkFrame& frame) {
             return this->buildStackFrame(ctx, frame);
         })

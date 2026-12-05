@@ -31,4 +31,12 @@ std::string Error::toString() const {
     }
 }
 
+bool Error::operator==(ErrorKind kind) const noexcept {
+    return m_kind == kind;
+}
+
+bool operator==(ErrorKind kind, const Error& error) noexcept {
+    return error == kind;
+}
+
 }

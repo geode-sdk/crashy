@@ -1,4 +1,6 @@
 #include <crashy/Report.hpp>
+#include <algorithm>
+#include <fmt/format.h>
 
 namespace crashy {
 
@@ -8,6 +10,10 @@ struct ReportData {
     std::vector<std::pair<std::string, std::string>> metadata;
     bool degraded = false;
     bool minimal = false;
+
+    void sortSections() {
+        std::ranges::stable_sort(sections, std::less{}, &ReportSection::order);
+    }
 };
 
 class ReportBuilder::Impl {
@@ -56,6 +62,8 @@ CrashContext& ReportBuilder::context() {
 }
 
 CrashReport ReportBuilder::build() && {
+    m_impl->data.sortSections();
+
     return CrashReport(std::make_unique<CrashReport::Impl>(std::move(*m_impl)));
 }
 

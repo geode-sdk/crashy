@@ -1,6 +1,8 @@
 #include <crashy/CrashHandler.hpp>
 #include <crashy/Report.hpp>
 #include <asp/sync/SpinLock.hpp>
+#include <util/debug.hpp>
+#include <util/thread.hpp>
 #include "CrashHandlerImpl.hpp"
 
 namespace crashy {
@@ -43,21 +45,64 @@ CrashHandler::Impl::Impl() {
     m_config.lock() = std::make_shared<Config>();
 }
 
+bool CrashHandler::Impl::shouldCatch(const RawCrash& raw) {
+    auto config = this->config();
+    if (!config->shouldCatch(raw.kind)) {
+        return false;
+    }
+
+    bool minimal = raw.reentryLevel > 1;
+
+    // Crashy does not allow concurrent crashes, so if a crash is already being handled, just freeze this thread forever
+    auto currentThread = getThreadId();
+    auto concurrency = m_concurrency.lock();
+    bool firstCrash = concurrency->state == HandlerState::Idle;
+
+    if (firstCrash) {
+        CRASHY_ASSERT(concurrency->handlingThread == 0 && !minimal);
+        concurrency->state = HandlerState::Handling;
+        return true;
+    }
+
+    // otherwise this is a secondary crash, which can mean two things:
+    // 1. an unrelated exception happened in another thread
+    // 2. the crash handler itself crashed while handling that crash
+    // we must carefully distinguish those 2 cases
+    if (concurrency->handlingThread == currentThread) {
+        if (concurrency->state == HandlerState::Minimal) {
+            // already at minimal, hard-crash
+            crashy::breakpointOrDie();
+        }
+
+        // the handler crashed, switch to minimal
+        concurrency->state = HandlerState::Minimal;
+        return true;
+    } else {
+        // unrelated crash, freeze this thread forever
+        concurrency.unlock();
+        crashy::hang();
+    }
+}
+
 void CrashHandler::Impl::onCrash(const RawCrash& raw, const RawCrash* initial) noexcept {
+    bool minimal = initial != nullptr;
+    m_concurrency.lock()->handlingThread = getThreadId();
+
     CrashContext ctx{};
 
     // set common exception data
     ctx.exception.kind = raw.kind;
     ctx.exception.nativeCode = raw.nativeCode;
     ctx.exception.nativeSubcode = raw.nativeSubcode;
+    ctx.exception.exceptionCause = raw.exceptionCause;
     ctx.exception.instructionAddress = raw.instructionAddress;
     ctx.exception.faultAddress = raw.faultAddress;
 
     // TODO: handle initial crash
 
-    bool minimal = initial != nullptr;
     m_backend->capture(ctx, raw, minimal ? CaptureMode::Minimal : CaptureMode::Full);
     this->process(ctx, minimal);
+    this->postProcess();
 }
 
 static std::string buildExceptionSection(CrashContext& ctx) {
@@ -127,6 +172,8 @@ void CrashHandler::Impl::process(CrashContext& ctx, bool minimal) {
     }
 
     ReportBuilder builder{ctx};
+    builder.setMinimal(minimal);
+    // TODO: set degraded?
 
     // add default report sections
     builder.addSection(SectionOrder::Exception, "Exception Information", buildExceptionSection(ctx));
@@ -153,6 +200,11 @@ void CrashHandler::Impl::process(CrashContext& ctx, bool minimal) {
         // call fallback sink
         m_backend->fallbackSink(report);
     }
+}
+
+void CrashHandler::Impl::postProcess() {
+    // our work is done
+    crashy::breakpointOrDie();
 }
 
 void CrashHandler::setCaughtExceptions(std::span<const ExceptionKind> kinds) {

@@ -3,6 +3,7 @@
 #include <asp/fs/Path.hpp>
 #include <asp/sync/Mutex.hpp>
 #include <atomic>
+#include <optional>
 #include <semaphore>
 #include <Windows.h>
 

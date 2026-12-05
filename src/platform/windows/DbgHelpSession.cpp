@@ -133,7 +133,13 @@ typedef struct _UNWIND_INFO {
 } UNWIND_INFO, *PUNWIND_INFO;
 
 std::optional<DbgHelpSymbol> DbgHelpSession::lookup(uintptr_t address) {
-    static char buffer[sizeof(SYMBOL_INFO) + MAX_SYM_NAME * sizeof(TCHAR)];
+    // lazy initialize
+    auto initRes = this->init();
+    if (!initRes) {
+        return std::nullopt;
+    }
+
+    alignas(SYMBOL_INFO) static char buffer[sizeof(SYMBOL_INFO) + MAX_SYM_NAME * sizeof(TCHAR)];
     auto si = (PSYMBOL_INFO)buffer;
     si->SizeOfStruct = sizeof(SYMBOL_INFO);
     si->MaxNameLen = MAX_SYM_NAME;

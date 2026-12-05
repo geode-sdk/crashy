@@ -5,7 +5,7 @@
 namespace crashy {
 
 /// Takes a typename D that has a priority() virtual function which returns `int`.
-/// Contains the elements in a order always sorted by priority.
+/// Contains the elements in an order always sorted by priority.
 /// Order is undefined if `priority` can change at any time.
 template <typename D>
 class PriorityVector {

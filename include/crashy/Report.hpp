@@ -2,6 +2,7 @@
 #include <string>
 #include <memory>
 #include <span>
+#include <utility>
 #include "Types.hpp"
 
 namespace crashy {

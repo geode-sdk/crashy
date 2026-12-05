@@ -14,6 +14,12 @@ bool isDebuggerAttached() {
     return IsDebuggerPresent();
 }
 
+void hang() {
+    while (true) {
+        SuspendThread(GetCurrentThread());
+    }
+}
+
 static std::string demangleInner(const char* symbol, bool isClassName) {
     char demangledBuf[1024];
 

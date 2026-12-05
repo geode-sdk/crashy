@@ -34,7 +34,7 @@ public:
     virtual ~ExceptionClassifier() = default;
 
     /// Classifies the exception kind. If you return true, other classifiers in the chain won't be called.
-    /// The intended purpose is for you to modify `exeptionDescription` with a custom string, e.g.
+    /// The intended purpose is for you to modify `exceptionDescription` with a custom string, e.g.
     /// if you have a custom exception code used with RaiseException and it was raised.
     ///
     /// Additionally, you can modify other fields in `ExceptionInfo`, but it's not recommended to change them.

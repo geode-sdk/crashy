@@ -8,7 +8,7 @@ static WindowsBackend* backend(CrashHandler::Impl* impl) {
     return static_cast<WindowsBackend*>(impl->m_backend.get());
 }
 
-void CrashHandler::addSynbolSearchPath(asp::fs::Path path) {
+void CrashHandler::addSymbolSearchPath(asp::fs::Path path) {
     auto dbghelp = backend(m_impl.get())->dbgHelp();
     dbghelp->addSymbolPath(std::move(path));
 }
