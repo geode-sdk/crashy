@@ -1,0 +1,150 @@
+#pragma once
+#include <string>
+#include <cstdint>
+#include <cstddef>
+#include <string_view>
+#include <vector>
+#include <asp/fs/Path.hpp>
+
+namespace crashy {
+
+
+/// The kind of exception the crash handler may catch
+enum class ExceptionKind : uint8_t {
+    /// An error happened when accessing a memory address, such as missing permissions, page not mapped, wrong alignment, etc.
+    /// Represents `EXCEPTION_ACCESS_VIOLATION` on Windows, and `SIGSEGV` or `SIGBUS` on POSIX.
+    AccessViolation,
+    /// A breakpoint was hit
+    Breakpoint,
+    /// An illegal instruction was executed, such as an invalid opcode or a privileged instruction.
+    IllegalInstruction,
+    /// A floating point operation failed, such as division by zero or overflow.
+    FloatingPoint,
+    /// The stack of the thread overflowed, such as by infinite recursion.
+    StackOverflow,
+    /// An unhandled C++ exception was thrown
+    CppException,
+    /// The program was aborted due to a call to `abort()`, such as by an assertion failure.
+    Abort,
+
+    /// All other exceptions not listed above.
+    Other,
+};
+
+inline std::string_view format_as(ExceptionKind kind) {
+    switch (kind) {
+        case ExceptionKind::AccessViolation: return "Access Violation";
+        case ExceptionKind::Breakpoint: return "Breakpoint";
+        case ExceptionKind::IllegalInstruction: return "Illegal Instruction";
+        case ExceptionKind::FloatingPoint: return "Floating Point Exception";
+        case ExceptionKind::StackOverflow: return "Stack Overflow";
+        case ExceptionKind::CppException: return "C++ Exception";
+        case ExceptionKind::Abort: return "Abort";
+        default: return "Other Exception";
+    }
+}
+
+/// Represents a loaded binary image (.exe, .dll, .so, .dylib)
+struct Image {
+    uintptr_t base = 0;
+    size_t size = 0;
+    /// Full path to the image file on disk. Empty path if unavailable.
+    asp::fs::Path path;
+    /// Custom application data that can be set via ImageClassifier.
+    void* userData = nullptr;
+
+    /// Returns a short name for the image, which may be the filename or a constant string if the filename isn't known.
+    std::string_view shortName() const;
+
+    /// Checks if the image contains the given absolute memory address
+    bool contains(uintptr_t address) const;
+};
+
+struct StackFrameDebug {
+    /// The source file name
+    std::string file;
+    /// The line number in the source file, or 0 if unavailable
+    uint32_t line = 0;
+};
+
+/// Represents a single function in the call stack
+struct StackFrame {
+    uintptr_t address = 0;
+    /// Borrowed pointer to the image, this must not outlive the crash handler.
+    /// This can be null when an image cannot be determined for this frame.
+    Image* image = nullptr;
+
+    /// Name of the function, if available
+    std::string symbol;
+    /// Offset within the symbol or start of a function, or 0 if unavailable
+    uintptr_t offset = 0;
+
+    /// The source file name
+    std::string file;
+    /// The line number in the source file, or 0 if unavailable
+    uint32_t line = 0;
+
+    /// Custom description for the stack frame, e.g. "hook handler" or "JIT frame"
+    /// Can be overriden with a custom Symbolizer.
+    std::string description;
+
+    /// Custom application data that can be set via Symbolizer.
+    void* userData = nullptr;
+
+    /// Returns the offset of the instruction pointer from the base of the image.
+    /// If the image is unknown, returns the absolute address.
+    ptrdiff_t imageOffset() const;
+
+    /// Formats the stack frame into a neat string format
+    std::string toString() const;
+};
+
+struct Register {
+    std::string_view name;
+    uintptr_t value = 0;
+    std::string description;
+    void* userData = nullptr;
+
+    /// Formats the register state into a neat string format
+    std::string toString() const;
+};
+
+struct ExceptionInfo {
+    ExceptionKind kind = ExceptionKind::Other;
+    /// Signal number on Unix, exception code on Windows
+    uint32_t nativeCode = 0;
+    /// 0 on Windows, si_code on Unix
+    int32_t nativeSubcode = 0;
+
+    /// Address of the faulting instruction
+    const void* instructionAddress = nullptr;
+    /// Address of the faulting memory access, if applicable. Null for non-memory exceptions.
+    const void* faultAddress = nullptr;
+    /// Pointer to platform-specific native data.
+    /// This is internal to crashy, and should not be used.
+    void* nativeData = nullptr;
+};
+
+struct CrashContext {
+    ExceptionInfo exception;
+    /// Filled by classifiers
+    std::string exceptionDescription;
+    std::string threadName;
+
+    /// Invariant: the images and frames must be sorted by ascending address.
+    /// `sortImages` is provided as a helper for this.
+    std::vector<Image> images;
+    std::vector<StackFrame> frames;
+    std::vector<Register> registers;
+    void* userData = nullptr;
+
+    Image* imageFor(uintptr_t address) const;
+
+    void sortImages();
+
+    /// Returns the address in a `module.dll + 0x1234` form if it's inside a valid image, and an absolute address form otherwise.
+    /// If `alwaysShowAbsolute` is true then absolute address is always returned, e.g. `0x12345678 (module.dll + 0x5678)`.
+    std::string prettyAddress(uintptr_t address, bool alwaysShowAbsolute = false) const;
+};
+
+}

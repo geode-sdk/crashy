@@ -1,0 +1,32 @@
+#pragma once
+#include <crashy/Error.hpp>
+#include <crashy/Types.hpp>
+#include <crashy/Report.hpp>
+#include <crashy/CrashHandler.hpp>
+#include "RawCrash.hpp"
+
+namespace crashy {
+
+enum class CaptureMode {
+    Minimal,
+    Full,
+};
+
+class PlatformBackend {
+public:
+    virtual ~PlatformBackend() = default;
+
+    virtual void setup() = 0;
+    virtual void installDefaultProviders(CrashHandler& handler) {}
+    virtual Result<> install() = 0;
+
+    /// Converts the raw crash data into a structured crash context
+    virtual void capture(CrashContext& ctx, const RawCrash& raw, CaptureMode mode) = 0;
+
+    // Called if no sinks are registered
+    virtual void fallbackSink(const CrashReport& report) {}
+};
+
+std::unique_ptr<PlatformBackend> createPlatformBackend();
+
+}

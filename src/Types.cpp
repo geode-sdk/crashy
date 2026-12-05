@@ -1,0 +1,87 @@
+#include <crashy/Types.hpp>
+#include <util/debug.hpp>
+
+namespace crashy {
+
+std::string_view Image::shortName() const {
+    return path.filename().value_or(asp::fs::PathView{});
+}
+
+bool Image::contains(uintptr_t address) const {
+    return address - base < size;
+}
+
+ptrdiff_t StackFrame::imageOffset() const {
+    if (image) {
+        CRASHY_DEBUG_ASSERT(this->address >= image->base);
+        return address - image->base;
+    }
+    return address;
+}
+
+static std::string prettyAddress(uintptr_t address, Image* image, bool alwaysShowAbsolute = false) {
+    if (!image) {
+        // print absolute address
+        return fmt::format("0x{:x}", address);
+    } else if (alwaysShowAbsolute) {
+        // print absolute (image.dll + 0x1234)
+        return fmt::format("0x{:x} ({} + 0x{:x})", address, image->shortName(), address - image->base);
+    } else {
+        // print image.dll + 0x1234
+        return fmt::format("{} + 0x{:x}", image->shortName(), address - image->base);
+    }
+}
+
+std::string StackFrame::toString() const {
+    std::string out = prettyAddress(address, image);
+
+    // print symbol in parens
+    if (!symbol.empty()) {
+        out += fmt::format(" ({} + 0x{:x})", symbol, offset);
+    }
+
+    // print debug info
+    if (!file.empty()) {
+        out += fmt::format(" | {}:{}", file, line);
+    }
+
+    // print extended info
+    if (!description.empty()) {
+        out += fmt::format(" [{}]", description);
+    }
+
+    return out;
+}
+
+std::string Register::toString() const {
+    std::string out = fmt::format("{}: 0x{:x}", name, value);
+    if (!description.empty()) {
+        out += fmt::format(" [{}]", description);
+    }
+    return out;
+}
+
+void CrashContext::sortImages() {
+    std::ranges::sort(this->images, std::less{}, &Image::base);
+}
+
+Image* CrashContext::imageFor(uintptr_t address) const {
+    auto it = std::ranges::upper_bound(this->images, address, std::less{}, &Image::base);
+    if (it == this->images.begin()) {
+        return nullptr;
+    }
+
+    --it;
+    if (it->contains(address)) {
+        return const_cast<Image*>(&*it);
+    }
+
+    return nullptr;
+}
+
+std::string CrashContext::prettyAddress(uintptr_t address, bool show) const {
+    auto image = this->imageFor(address);
+    return ::crashy::prettyAddress(address, image, show);
+}
+
+}
