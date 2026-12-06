@@ -1,11 +1,17 @@
 #include <crashy/Types.hpp>
 #include <util/debug.hpp>
 #include <algorithm>
+#include <asp/iter.hpp>
 
 namespace crashy {
 
 std::string_view Image::shortName() const {
-    return path.filename().value_or(asp::fs::PathView{});
+    auto lastSlash = name.find_last_of("/\\");
+    if (lastSlash == std::string_view::npos) {
+        return name;
+    }
+
+    return std::string_view{name}.substr(lastSlash + 1);
 }
 
 bool Image::contains(Address address) const {
@@ -86,6 +92,24 @@ Image* CrashContext::imageFor(Address address) const {
         return const_cast<Image*>(&*it);
     }
 
+    return nullptr;
+}
+
+Image* CrashContext::imageByName(std::string_view name) {
+    // try exact match first
+    auto opt = asp::iter::from(this->images)
+        .find([&](const Image& img) {
+            return img.name == name;
+        });
+
+    if (opt) return &opt.value().get();
+
+    opt = asp::iter::from(this->images)
+        .find([&](const Image& img) {
+            return img.shortName() == name;
+        });
+
+    if (opt) return &opt.value().get();
     return nullptr;
 }
 

@@ -142,7 +142,7 @@ void LinuxBackend::captureImages(CrashContext& ctx) {
         ctx->images.push_back(Image {
             .base = Address{lo},
             .size = hi - lo,
-            .path = asp::fs::Path{std::move(name)},
+            .name = std::move(name),
         });
 
         return 0;

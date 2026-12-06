@@ -53,8 +53,8 @@ inline std::string_view format_as(ExceptionKind kind) {
 struct Image {
     Address base;
     size_t size = 0;
-    /// Full path to the image file on disk. Empty path if unavailable.
-    asp::fs::Path path;
+    /// The name of the image. This may be a full path, a filename or an arbitrary string.
+    std::string name;
     /// Custom application data that can be set via ImageClassifier.
     void* userData = nullptr;
 
@@ -148,6 +148,7 @@ struct CrashContext {
     void* userData = nullptr;
 
     Image* imageFor(Address address) const;
+    Image* imageByName(std::string_view name);
 
     void sortImages();
 

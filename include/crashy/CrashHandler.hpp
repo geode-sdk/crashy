@@ -50,6 +50,9 @@ public:
     void addSymbolSearchPath(asp::fs::Path path);
     void addUnwindHook(WindowsUnwindHook* hook);
 #endif
+#ifdef CRASHY_IS_ANDROID
+    void addUnwindHook(AndroidUnwindHook* hook);
+#endif
 
 private:
     std::unique_ptr<Impl> m_impl;

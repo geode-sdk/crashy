@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 project(crashy VERSION 1.0.0)
 
@@ -69,6 +70,11 @@ endif()
 
 target_link_libraries(crashy PUBLIC asp)
 
+# TODO: only include these deps when compiling source
+if (ANDROID)
+	CPMAddPackage("gh:geode-sdk/libunwindstack#876b46d")
+    target_link_libraries(crashy PUBLIC unwindstack log)
+endif()
 
 # Tests / examples
 if (CRASHY_BUILD_EXAMPLES)

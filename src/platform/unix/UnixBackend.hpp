@@ -27,6 +27,7 @@ protected:
     Pipe m_pipe;
     std::optional<RawCrash> m_currentCrash;
     std::optional<RawCrash> m_oldCrash;
+    struct sigaction m_oldAbort;
 
     virtual void handlerThread();
     virtual void signalHandler(int signal, siginfo_t* signalInfo, ucontext_t* vcontext);
@@ -44,6 +45,8 @@ protected:
     virtual void captureImages(CrashContext& ctx) = 0;
     virtual void captureStack(CrashContext& ctx, const RawCrash& raw, CaptureMode mode, uint8_t skipFrames);
     virtual StackFrame buildStackFrame(CrashContext& ctx, Address pc);
+
+    void terminate(CrashContext& ctx) override;
 };
 
 

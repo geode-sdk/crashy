@@ -16,6 +16,10 @@ struct Address {
     Address(const void* ptr) : value((uintptr_t)ptr) {}
     Address(std::nullptr_t) : value(0) {}
 
+    explicit operator bool() const {
+        return value != 0;
+    }
+
     operator uintptr_t() const {
         return value;
     }

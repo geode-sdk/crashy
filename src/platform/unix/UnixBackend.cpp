@@ -134,7 +134,7 @@ Result<> UnixBackend::install() {
     sigaction(SIGFPE, &action, nullptr);
     sigaction(SIGILL, &action, nullptr);
     sigaction(SIGTERM, &action, nullptr);
-    sigaction(SIGABRT, &action, nullptr);
+    sigaction(SIGABRT, &action, &m_oldAbort);
     sigaction(SIGBUS, &action, nullptr);
     sigaction(SIGTRAP, &action, nullptr);
 
@@ -194,6 +194,24 @@ void UnixBackend::fallbackSink(const CrashReport& report) {
     auto text = report.toString();
     fmt::println(stderr, "{}", text);
     fflush(stderr);
+}
+
+void UnixBackend::terminate(CrashContext& ctx) {
+    // if this was an abort, call the previous handler, otherwise just exit immediately
+    // this means that if other interceptors are active (like hwasan), they will get to handle the crash as well
+    // if none are active, the program will simply exit
+    if (ctx.exception.nativeCode == SIGABRT && (m_oldAbort.sa_sigaction || m_oldAbort.sa_handler)) {
+        // unblock the signal just in case
+        sigset_t set;
+        sigemptyset(&set);
+        sigaddset(&set, SIGABRT);
+        pthread_sigmask(SIG_UNBLOCK, &set, nullptr);
+
+        sigaction(SIGABRT, &m_oldAbort, nullptr);
+        raise(SIGABRT);
+    }
+
+    std::_Exit(EXIT_FAILURE);
 }
 
 }

@@ -15,12 +15,16 @@ void breakpointOrDie() {
 }
 
 void assertionFailure(std::string_view msg) {
-    fmt::print(stderr, "Assertion failed: {}\n", msg);
+    fmt::println(stderr, "Assertion failed: {}", msg);
     breakpointOrDie();
 }
 
+void warnLog(std::string_view msg) {
+    fmt::println(stderr, "{}", msg);
+}
+
 void _istr_xrange(size_t n, size_t cap) {
-    fmt::print(stderr, "Index {} is out of bounds for InlineString with capacity {}\n", n, cap);
+    fmt::println(stderr, "Index {} is out of bounds for InlineString with capacity {}", n, cap);
     breakpointOrDie();
 }
 

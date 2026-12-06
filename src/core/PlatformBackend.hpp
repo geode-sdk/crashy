@@ -3,6 +3,7 @@
 #include <crashy/Types.hpp>
 #include <crashy/Report.hpp>
 #include <crashy/CrashHandler.hpp>
+#include <util/debug.hpp>
 #include "RawCrash.hpp"
 
 namespace crashy {
@@ -25,6 +26,11 @@ public:
 
     // Called if no sinks are registered
     virtual void fallbackSink(const CrashReport& report) {}
+
+    // Called when the crash handler is complete. Must not return
+    [[noreturn]] virtual void terminate(CrashContext& ctx) {
+        crashy::breakpointOrDie();
+    }
 };
 
 std::unique_ptr<PlatformBackend> createPlatformBackend();

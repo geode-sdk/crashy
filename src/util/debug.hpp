@@ -5,6 +5,7 @@
 namespace crashy {
 
 [[noreturn]] void assertionFailure(std::string_view msg);
+void warnLog(std::string_view msg);
 
 #define CRASHY_ASSERT(cond) \
     do { \
@@ -15,8 +16,10 @@ namespace crashy {
 
 #ifdef CRASHY_DEBUG
 # define CRASHY_DEBUG_ASSERT(cond) CRASHY_ASSERT(cond)
+# define CRASHY_DEBUG_LOG(msg) ::crashy::warnLog(msg)
 #else
 # define CRASHY_DEBUG_ASSERT(cond) do {} while (0)
+# define CRASHY_DEBUG_LOG(msg) do {} while (0)
 #endif
 
 [[noreturn]] void die();

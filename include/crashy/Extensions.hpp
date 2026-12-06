@@ -106,4 +106,32 @@ public:
 };
 #endif
 
+/// Android unwind hook
+#ifdef CRASHY_IS_ANDROID
+struct AndroidUnwinderContext {
+    uintptr_t getPC();
+    uintptr_t getSP();
+
+    std::optional<uintptr_t> readPtr(Address address);
+    void setReg(int reg, uintptr_t value);
+
+private:
+    friend class AndroidUnwinder;
+
+    struct Private;
+    Private* m_context;
+
+    AndroidUnwinderContext(Private* context) : m_context(context) {}
+};
+
+class AndroidUnwindHook {
+public:
+    virtual ~AndroidUnwindHook() = default;
+
+    /// Called when a stack frame is being unwound. If this frame belongs to you and cannot be unwound with the generic unwinder,
+    /// you must unwind manually. The `AndroidUnwinderContext` struct can help you facilitate that. Return `true` if you performed manual unwinding.
+    virtual bool unwind(AndroidUnwinderContext& ctx) = 0;
+};
+#endif
+
 }

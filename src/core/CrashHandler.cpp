@@ -45,7 +45,7 @@ CrashHandler::Impl::Impl() {
     m_config.lock() = std::make_shared<Config>();
 }
 
-bool CrashHandler::Impl::shouldCatch(const RawCrash& raw) {
+bool CrashHandler::Impl::shouldCatch(RawCrash& raw) {
     auto config = this->config();
     if (!config->shouldCatch(raw.kind)) {
         return false;
@@ -59,8 +59,11 @@ bool CrashHandler::Impl::shouldCatch(const RawCrash& raw) {
     if (firstCrash) {
         CRASHY_ASSERT(concurrency->handlingThread == 0);
         concurrency->state = HandlerState::Handling;
+        raw.reentrancy = 1;
         return true;
     }
+
+    raw.reentrancy = 2;
 
     // otherwise this is a secondary crash, which can mean two things:
     // 1. an unrelated exception happened in another thread
@@ -104,7 +107,7 @@ void CrashHandler::Impl::onCrash(const RawCrash& raw, const RawCrash* initial) n
 
     m_backend->capture(ctx, raw, minimal ? CaptureMode::Minimal : CaptureMode::Full);
     this->process(ctx, minimal);
-    this->postProcess();
+    this->postProcess(ctx);
 }
 
 static std::string buildExceptionSection(CrashContext& ctx) {
@@ -115,7 +118,7 @@ static std::string buildExceptionSection(CrashContext& ctx) {
         "Instruction Address: {}\n"
         "Exception Code: 0x{:x} ({})\n"
         "Crashed thread: {}\n",
-        faultyModule ? faultyModule->path : "<unknown>",
+        faultyModule ? faultyModule->name : "<unknown>",
         ctx.prettyAddress(ctx.exception.instructionAddress, true),
         ctx.exception.nativeCode, ctx.exception.kind,
         ctx.threadName
@@ -152,7 +155,7 @@ static std::string buildImageSection(CrashContext& ctx) {
     std::string out;
 
     for (auto& image : ctx.images) {
-        out += fmt::format("- {} (0x{:x} - 0x{:x})\n", image.path, image.base, image.base + image.size);
+        out += fmt::format("- {} (0x{:x} - 0x{:x})\n", image.name, image.base, image.base + image.size);
     }
 
     return out;
@@ -218,9 +221,8 @@ void CrashHandler::Impl::process(CrashContext& ctx, bool minimal) {
     }
 }
 
-void CrashHandler::Impl::postProcess() {
-    // our work is done
-    crashy::breakpointOrDie();
+void CrashHandler::Impl::postProcess(CrashContext& ctx) {
+    m_backend->terminate(ctx);
 }
 
 void CrashHandler::setCaughtExceptions(std::span<const ExceptionKind> kinds) {

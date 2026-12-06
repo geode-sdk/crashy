@@ -36,14 +36,15 @@ public:
     }
 
     /// Used to early return from a handler if an exception should not be caught
-    bool shouldCatch(const RawCrash& raw);
+    /// On return of `true` this will set the reentrancy variable inside the RawCrash.
+    bool shouldCatch(RawCrash& raw);
 
     /// Called when a crash happens. This is fully synchronous and thus should be called from the thread that handles the crash.
     /// Some platforms handle the crash on the same thread where it occurred, so it shall be called inline there.
     void onCrash(const RawCrash& raw, const RawCrash* initial = nullptr) noexcept;
 
     void process(CrashContext& ctx, bool minimal);
-    void postProcess();
+    void postProcess(CrashContext& ctx);
 
     std::shared_ptr<Config> config() {
         return *m_config.lock();

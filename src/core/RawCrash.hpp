@@ -20,6 +20,7 @@ struct RawCrash {
     uintptr_t threadHandle = 0;
 
     // 1 = first crash, 2 = handler crash
+    uint8_t reentrancy = 0;
     uint8_t skipFrames = 0;
 
     // raw backtrace frames
