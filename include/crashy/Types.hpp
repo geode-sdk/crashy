@@ -5,9 +5,9 @@
 #include <string_view>
 #include <vector>
 #include <asp/fs/Path.hpp>
+#include "util/Address.hpp"
 
 namespace crashy {
-
 
 /// The kind of exception the crash handler may catch
 enum class ExceptionKind : uint8_t {
@@ -51,7 +51,7 @@ inline std::string_view format_as(ExceptionKind kind) {
 
 /// Represents a loaded binary image (.exe, .dll, .so, .dylib)
 struct Image {
-    uintptr_t base = 0;
+    Address base;
     size_t size = 0;
     /// Full path to the image file on disk. Empty path if unavailable.
     asp::fs::Path path;
@@ -62,7 +62,7 @@ struct Image {
     std::string_view shortName() const;
 
     /// Checks if the image contains the given absolute memory address
-    bool contains(uintptr_t address) const;
+    bool contains(Address address) const;
 };
 
 struct StackFrameDebug {
@@ -74,7 +74,7 @@ struct StackFrameDebug {
 
 /// Represents a single function in the call stack
 struct StackFrame {
-    uintptr_t address = 0;
+    Address address;
     /// Borrowed pointer to the image, this must not outlive the crash context.
     /// This can be null when an image cannot be determined for this frame.
     Image* image = nullptr;
@@ -126,9 +126,9 @@ struct ExceptionInfo {
     std::string exceptionCause;
 
     /// Address of the faulting instruction
-    const void* instructionAddress = nullptr;
+    Address instructionAddress;
     /// Address of the faulting memory access, if applicable. Null for non-memory exceptions.
-    const void* faultAddress = nullptr;
+    Address faultAddress = nullptr;
     /// Pointer to platform-specific native data.
     /// This is internal to crashy, and should not be used.
     void* nativeData = nullptr;
@@ -147,13 +147,13 @@ struct CrashContext {
     std::vector<Register> registers;
     void* userData = nullptr;
 
-    Image* imageFor(uintptr_t address) const;
+    Image* imageFor(Address address) const;
 
     void sortImages();
 
     /// Returns the address in a `module.dll + 0x1234` form if it's inside a valid image, and an absolute address form otherwise.
     /// If `alwaysShowAbsolute` is true then absolute address is always returned, e.g. `0x12345678 (module.dll + 0x5678)`.
-    std::string prettyAddress(uintptr_t address, bool alwaysShowAbsolute = false) const;
+    std::string prettyAddress(Address address, bool alwaysShowAbsolute = false) const;
 };
 
 }

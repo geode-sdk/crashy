@@ -56,8 +56,8 @@ static RawCrash buildRawCrash(
         .kind = kind,
         .nativeCode = exception ? exception->ExceptionCode : 0,
         .nativeSubcode = 0,
-        .instructionAddress = (const void*)context->Rip,
-        .faultAddress = information.size() > 1 ? (const void*)information[1] : nullptr,
+        .instructionAddress = context->Rip,
+        .faultAddress = information.size() > 1 ? Address{information[1]} : Address{},
         .nativeContext = context,
         .nativeInfo = exception,
         .exceptionCause = detail,
@@ -89,7 +89,6 @@ static void report(RawCrash rawCrash) {
     } __except (sehCapture(&epRecurse, GetExceptionInformation())) {
         // crash handler crashed, try a minimal handler
         auto minimal = buildRawCrash(epRecurse);
-        minimal.reentryLevel = 2;
 
         // we always will handle it but call this just so we can update the state
         handler->shouldCatch(minimal);
@@ -273,7 +272,7 @@ void WindowsBackend::captureImages(CrashContext& ctx) {
     if (Module32FirstW(snap, &me32)) {
         do {
             ctx.images.push_back(Image {
-                .base = (uintptr_t)me32.modBaseAddr,
+                .base = Address{me32.modBaseAddr},
                 .size = me32.modBaseSize,
                 .path = asp::fs::Path::fromWide(me32.szExePath),
             });
@@ -321,7 +320,7 @@ static std::optional<T> safeRead(const T* ptr) {
     }
 }
 
-CustomUnwindEntry WindowsBackend::lookupCustomFunction(uintptr_t address) {
+CustomUnwindEntry WindowsBackend::lookupCustomFunction(Address address) {
     for (auto hook : m_unwindHooks) {
         auto fn = (PRUNTIME_FUNCTION)hook->entry(address);
         if (fn) {

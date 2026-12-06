@@ -1,4 +1,5 @@
 #pragma once
+#include <crashy/util/Address.hpp>
 #include <Geode/Result.hpp>
 #include <asp/fs/Path.hpp>
 #include <asp/sync/Mutex.hpp>
@@ -31,7 +32,7 @@ public:
     void addSymbolPath(asp::fs::Path path);
 
     /// Look up the given absolute address and try to resolve a symbol
-    std::optional<DbgHelpSymbol> lookup(uintptr_t address);
+    std::optional<DbgHelpSymbol> lookup(Address address);
 
 private:
     enum class State {

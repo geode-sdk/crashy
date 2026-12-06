@@ -8,8 +8,8 @@ struct RawCrash {
     ExceptionKind kind = ExceptionKind::Other;
     uint32_t nativeCode = 0;
     int32_t nativeSubcode = 0;
-    const void* instructionAddress = nullptr;
-    const void* faultAddress = nullptr;
+    Address instructionAddress;
+    Address faultAddress;
     const void* nativeContext = nullptr;
     const void* nativeInfo = nullptr;
     /// Additional information about the direct cause of an exception.
@@ -20,8 +20,11 @@ struct RawCrash {
     uintptr_t threadHandle = 0;
 
     // 1 = first crash, 2 = handler crash
-    uint8_t reentryLevel = 1;
     uint8_t skipFrames = 0;
+
+    // raw backtrace frames
+    uint16_t frameCount = 0;
+    std::array<Address, 128> frames;
 };
 
 }

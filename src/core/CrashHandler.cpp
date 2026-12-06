@@ -51,15 +51,13 @@ bool CrashHandler::Impl::shouldCatch(const RawCrash& raw) {
         return false;
     }
 
-    bool minimal = raw.reentryLevel > 1;
-
     // Crashy does not allow concurrent crashes, so if a crash is already being handled, just freeze this thread forever
     auto currentThread = getThreadId();
     auto concurrency = m_concurrency.lock();
     bool firstCrash = concurrency->state == HandlerState::Idle;
 
     if (firstCrash) {
-        CRASHY_ASSERT(concurrency->handlingThread == 0 && !minimal);
+        CRASHY_ASSERT(concurrency->handlingThread == 0);
         concurrency->state = HandlerState::Handling;
         return true;
     }
@@ -85,8 +83,12 @@ bool CrashHandler::Impl::shouldCatch(const RawCrash& raw) {
 }
 
 void CrashHandler::Impl::onCrash(const RawCrash& raw, const RawCrash* initial) noexcept {
-    bool minimal = initial != nullptr;
-    m_concurrency.lock()->handlingThread = getThreadId();
+    bool minimal;
+    {
+        auto concurrency = m_concurrency.lock();
+        concurrency->handlingThread = getThreadId();
+        minimal = concurrency->state == HandlerState::Minimal;
+    }
 
     CrashContext ctx{};
 
@@ -106,7 +108,7 @@ void CrashHandler::Impl::onCrash(const RawCrash& raw, const RawCrash* initial) n
 }
 
 static std::string buildExceptionSection(CrashContext& ctx) {
-    auto faultyModule = ctx.imageFor((uintptr_t)ctx.exception.instructionAddress);
+    auto faultyModule = ctx.imageFor(ctx.exception.instructionAddress);
 
     auto out = fmt::format(
         "Faulty Module: {}\n"
@@ -114,7 +116,7 @@ static std::string buildExceptionSection(CrashContext& ctx) {
         "Exception Code: 0x{:x} ({})\n"
         "Crashed thread: {}\n",
         faultyModule ? faultyModule->path : "<unknown>",
-        ctx.prettyAddress((uintptr_t)ctx.exception.instructionAddress, true),
+        ctx.prettyAddress(ctx.exception.instructionAddress, true),
         ctx.exception.nativeCode, ctx.exception.kind,
         ctx.threadName
     );
@@ -141,6 +143,16 @@ static std::string buildRegSection(CrashContext& ctx) {
 
     for (auto& reg : ctx.registers) {
         out += fmt::format("{}\n", reg.toString());
+    }
+
+    return out;
+}
+
+static std::string buildImageSection(CrashContext& ctx) {
+    std::string out;
+
+    for (auto& image : ctx.images) {
+        out += fmt::format("- {} (0x{:x} - 0x{:x})\n", image.path, image.base, image.base + image.size);
     }
 
     return out;
@@ -179,6 +191,10 @@ void CrashHandler::Impl::process(CrashContext& ctx, bool minimal) {
     builder.addSection(SectionOrder::Exception, "Exception Information", buildExceptionSection(ctx));
     builder.addSection(SectionOrder::Stack, "Stack trace", buildStackSection(ctx));
     builder.addSection(SectionOrder::Registers, "Register states", buildRegSection(ctx));
+
+#ifdef CRASHY_DEBUG
+    builder.addSection(SectionOrder::Images, "Loaded Images", buildImageSection(ctx));
+#endif
 
     if (!minimal) {
         for (auto i : config->m_infoProviders) {

@@ -99,10 +99,10 @@ public:
 
     /// Called when a stack frame is being unwound. If this frame belongs to you, return a pointer to `RUNTIME_FUNCTION`
     /// entry that describes this function. If you return nullptr, next unwind hook will be consulted.
-    virtual void* entry(uint64_t address) = 0;
+    virtual void* entry(Address address) = 0;
 
     /// Called to determine the base address of an image, if you return non-null from `entry`.
-    virtual uint64_t imageBase(uint64_t address) = 0;
+    virtual Address imageBase(Address address) = 0;
 };
 #endif
 

@@ -18,6 +18,7 @@ namespace SectionOrder {
     inline constexpr int Exception = 200;
     inline constexpr int Stack = 300;
     inline constexpr int Registers = 400;
+    inline constexpr int Images = 500;
 }
 
 class CrashReport;

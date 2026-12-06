@@ -132,7 +132,7 @@ typedef struct _UNWIND_INFO {
 *   OPTIONAL ULONG ExceptionData[]; */
 } UNWIND_INFO, *PUNWIND_INFO;
 
-std::optional<DbgHelpSymbol> DbgHelpSession::lookup(uintptr_t address) {
+std::optional<DbgHelpSymbol> DbgHelpSession::lookup(Address address) {
     // lazy initialize
     auto initRes = this->init();
     if (!initRes) {

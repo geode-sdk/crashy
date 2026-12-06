@@ -1,0 +1,29 @@
+#include <crashy/builtin/unix/DlAddrSymbolizer.hpp>
+#include <crashy/util/demangle.hpp>
+#include <dlfcn.h>
+
+namespace crashy {
+
+bool DlAddrSymbolizer::symbolize(CrashContext& ctx, StackFrame& frame) noexcept {
+    Dl_info info{};
+    if (!dladdr(frame.address, &info)) {
+        return false;
+    }
+
+    if (!info.dli_sname) {
+        return false;
+    }
+
+    auto offset = frame.address.sub(info.dli_saddr);
+
+    frame.symbol = demangleFunction(info.dli_sname);
+    frame.offset = offset;
+
+    return true;
+}
+
+int DlAddrSymbolizer::priority() const noexcept {
+    return 500; // Below Builtin
+}
+
+}

@@ -8,7 +8,7 @@ std::string_view Image::shortName() const {
     return path.filename().value_or(asp::fs::PathView{});
 }
 
-bool Image::contains(uintptr_t address) const {
+bool Image::contains(Address address) const {
     return address - base < size;
 }
 
@@ -20,16 +20,25 @@ ptrdiff_t StackFrame::imageOffset() const {
     return address;
 }
 
-static std::string prettyAddress(uintptr_t address, Image* image, bool alwaysShowAbsolute = false) {
+static std::string prettyAddress(Address address, Image* image, bool alwaysShowAbsolute = false) {
     if (!image) {
         // print absolute address
         return fmt::format("0x{:x}", address);
-    } else if (alwaysShowAbsolute) {
+    }
+
+    auto name = image->shortName();
+    if (name.empty()) {
+        // shouldn't happen in reality
+        name = "<unknown>";
+        alwaysShowAbsolute = true;
+    }
+
+    if (alwaysShowAbsolute) {
         // print absolute (image.dll + 0x1234)
-        return fmt::format("0x{:x} ({} + 0x{:x})", address, image->shortName(), address - image->base);
+        return fmt::format("0x{:x} ({} + 0x{:x})", address, name, address - image->base);
     } else {
         // print image.dll + 0x1234
-        return fmt::format("{} + 0x{:x}", image->shortName(), address - image->base);
+        return fmt::format("{} + 0x{:x}", name, address - image->base);
     }
 }
 
@@ -66,7 +75,7 @@ void CrashContext::sortImages() {
     std::ranges::sort(this->images, std::less{}, &Image::base);
 }
 
-Image* CrashContext::imageFor(uintptr_t address) const {
+Image* CrashContext::imageFor(Address address) const {
     auto it = std::ranges::upper_bound(this->images, address, std::less{}, &Image::base);
     if (it == this->images.begin()) {
         return nullptr;
@@ -80,7 +89,7 @@ Image* CrashContext::imageFor(uintptr_t address) const {
     return nullptr;
 }
 
-std::string CrashContext::prettyAddress(uintptr_t address, bool show) const {
+std::string CrashContext::prettyAddress(Address address, bool show) const {
     auto image = this->imageFor(address);
     return ::crashy::prettyAddress(address, image, show);
 }

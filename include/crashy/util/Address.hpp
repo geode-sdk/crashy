@@ -1,0 +1,109 @@
+#pragma once
+#include <cstdint>
+#include <cstddef>
+#include <compare>
+#include <concepts>
+#include <fmt/format.h>
+
+namespace crashy {
+
+/// Represents an opaque memory address, is a unified replacement to uintptr_t and void*
+struct Address {
+    uintptr_t value = 0;
+
+    Address() = default;
+    Address(uintptr_t value) : value(value) {}
+    Address(const void* ptr) : value((uintptr_t)ptr) {}
+    Address(std::nullptr_t) : value(0) {}
+
+    operator uintptr_t() const {
+        return value;
+    }
+
+    operator const void*() const {
+        return (const void*)value;
+    }
+
+    Address add(ptrdiff_t offset) const {
+        return Address(value + offset);
+    }
+
+    template <std::integral T>
+    Address operator+(T offset) const {
+        return this->add(static_cast<ptrdiff_t>(offset));
+    }
+
+    Address& operator+=(ptrdiff_t offset) {
+        value += offset;
+        return *this;
+    }
+
+    Address sub(ptrdiff_t offset) const {
+        return Address(value - offset);
+    }
+
+    ptrdiff_t sub(Address other) const {
+        return static_cast<ptrdiff_t>(value - other.value);
+    }
+
+    template <std::integral T>
+    Address operator-(T offset) const {
+        return this->sub(static_cast<ptrdiff_t>(offset));
+    }
+
+    Address& operator-=(ptrdiff_t offset) {
+        value -= offset;
+        return *this;
+    }
+
+    /// Returns the signed distance between two addresses
+    ptrdiff_t operator-(Address other) const {
+        return static_cast<ptrdiff_t>(value - other.value);
+    }
+
+    template <typename T = void>
+    T* ptr() const {
+        return (T*)value;
+    }
+
+    template <typename T>
+    T read() const {
+        return *(T*)value;
+    }
+
+    /// Returns absolute distance between two addresses
+    uintptr_t distance(Address other) const {
+        return value > other.value ? value - other.value : other.value - value;
+    }
+
+    bool operator==(Address other) const {
+        return value == other.value;
+    }
+
+    std::strong_ordering operator<=>(Address other) const {
+        return value <=> other.value;
+    }
+};
+
+}
+
+template <>
+struct fmt::formatter<crashy::Address> {
+    fmt::formatter<uintptr_t> m_underlying;
+    bool m_explicitSpec = false;
+
+    constexpr auto parse(fmt::format_parse_context& ctx) {
+        auto it = ctx.begin();
+        m_explicitSpec = it != ctx.end() && *it != '}';
+        return m_underlying.parse(ctx);
+    }
+
+    template <typename Ctx>
+    auto format(crashy::Address address, Ctx& ctx) const {
+        if (!m_explicitSpec) {
+            // use 0x1234 form by default
+            return fmt::format_to(ctx.out(), "0x{:x}", address.value);
+        }
+        return m_underlying.format(address.value, ctx);
+    }
+};

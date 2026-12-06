@@ -9,8 +9,8 @@ namespace crashy {
 struct CustomUnwindEntry;
 
 struct WalkFrame {
-    uintptr_t pc;
-    uintptr_t imageBase;
+    Address pc;
+    Address imageBase;
 };
 
 // Used in ExceptionInfo
@@ -51,7 +51,7 @@ private:
     void captureStack(CrashContext& ctx, const CONTEXT& context, CaptureMode mode, uint8_t skipFrames);
     StackFrame buildStackFrame(CrashContext& ctx, const WalkFrame& frame);
     std::vector<WalkFrame> captureRawStack(CrashContext& ctx, const CONTEXT& context, CaptureMode mode);
-    CustomUnwindEntry lookupCustomFunction(uintptr_t address);
+    CustomUnwindEntry lookupCustomFunction(Address address);
 };
 
 }

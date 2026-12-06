@@ -2,4 +2,3 @@
 #include "Extensions.hpp"
 #include "Report.hpp"
 #include "builtin/FileSink.hpp"
-#include "builtin/OffsetTableSymbolizer.hpp"
