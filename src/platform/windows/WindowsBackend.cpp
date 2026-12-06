@@ -274,7 +274,7 @@ void WindowsBackend::captureImages(CrashContext& ctx) {
             ctx.images.push_back(Image {
                 .base = Address{me32.modBaseAddr},
                 .size = me32.modBaseSize,
-                .path = asp::fs::Path::fromWide(me32.szExePath),
+                .name = asp::fs::Path::fromWide(me32.szExePath).string(),
             });
         } while (Module32NextW(snap, &me32));
     }
