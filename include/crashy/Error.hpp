@@ -6,6 +6,7 @@ namespace crashy {
 
 enum class ErrorKind : uint16_t {
     Unimplemented,
+    Unsupported,
     Other,
 };
 

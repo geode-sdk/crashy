@@ -2,10 +2,35 @@
 #include <crashy/util/Platform.hpp>
 #include <asp/fs.hpp>
 #include <util/debug.hpp>
+#include <pthread.h>
 #include <dlfcn.h>
 #include <link.h>
 
 namespace crashy {
+
+StackBounds LinuxBackend::getCurrentStackBounds() {
+    pthread_attr_t attr;
+    if (pthread_getattr_np(pthread_self(), &attr) != 0) {
+        CRASHY_DEBUG_LOG("pthread_getattr_np failed!");
+        return {};
+    }
+
+    void* base;
+    size_t size;
+
+    bool getStackResult = pthread_attr_getstack(&attr, &base, &size) == 0;
+    pthread_attr_destroy(&attr);
+
+    if (!getStackResult) {
+        CRASHY_DEBUG_LOG("pthread_attr_getstack failed!");
+        return {};
+    }
+
+    return StackBounds {
+        .low = Address{base},
+        .high = Address{(uintptr_t)base + size},
+    };
+}
 
 Address LinuxBackend::getPC(ucontext_t* context) {
 #ifdef CRASHY_ARCH_X64
@@ -14,6 +39,18 @@ Address LinuxBackend::getPC(ucontext_t* context) {
     return context->uc_mcontext.pc;
 #elif defined(CRASHY_ARCH_ARM)
     return context->uc_mcontext.arm_pc;
+#else
+# error Unsupported architecture
+#endif
+}
+
+Address LinuxBackend::getSP(ucontext_t* context) {
+#ifdef CRASHY_ARCH_X64
+    return context->uc_mcontext.gregs[REG_RSP];
+#elif defined(CRASHY_ARCH_ARM64)
+    return context->uc_mcontext.sp;
+#elif defined(CRASHY_ARCH_ARM)
+    return context->uc_mcontext.arm_sp;
 #else
 # error Unsupported architecture
 #endif

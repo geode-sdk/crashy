@@ -16,6 +16,14 @@ enum class HandlerPreset {
     Default,
 };
 
+struct [[nodiscard("Store this till thread death or call `leak()`")]] AltStackGuard {
+    static void freeStack(void* stack);
+    void leak();
+
+    using StackPtr = std::unique_ptr<void, decltype(&AltStackGuard::freeStack)>;
+    StackPtr m_stack;
+};
+
 class CrashHandler {
 public:
     class Impl;
@@ -30,6 +38,18 @@ public:
     // Lifecycle
 
     Result<> install();
+
+    /// Enables the alternate stack for **this specific thread**, to make stack overflows catchable,
+    /// and handle-able instead of resulting in a quiet segmentation fault.
+    ///
+    /// Note, and this is very important: **this must be called in every thread that may run into a stack overflow.**
+    /// This function will allocate extra memory for an alternate stack, so in case this thread runs into a stack overflow,
+    /// it should be handled gracefully by crashy. If this isn't called (or if it errors), usually a stack overflow halts the program without any handling.
+    ///
+    /// This returns a guard that will automatically free the allocated memory when it goes out of scope.
+    /// You *must* handle the result and store the guard for as long as this thread lives.
+    /// Alternatively, you can call `.leak()` on the guard if this thread is planned to exist forever.
+    Result<AltStackGuard> enableStackOverflowGuard();
 
     // Configuration
 

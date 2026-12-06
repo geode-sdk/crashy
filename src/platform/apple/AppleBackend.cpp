@@ -2,6 +2,7 @@
 #include <crashy/util/Platform.hpp>
 #include <asp/fs.hpp>
 #include <util/debug.hpp>
+#include <pthread.h>
 #include <dlfcn.h>
 #include <mach/mach.h>
 #include <mach-o/dyld_images.h>
@@ -9,11 +10,27 @@
 
 namespace crashy {
 
+StackBounds AppleBackend::getCurrentStackBounds() {
+    auto high = (uintptr_t)pthread_get_stackaddr_np(pthread_self());
+    auto low = high - pthread_get_stacksize_np(pthread_self());
+    return StackBounds(low, high);
+}
+
 Address AppleBackend::getPC(ucontext_t* context) {
 #ifdef CRASHY_ARCH_X64
     return context->uc_mcontext->__ss.__rip;
 #elif defined(CRASHY_ARCH_ARM64)
     return context->uc_mcontext->__ss.__pc;
+#else
+#error Unsupported architecture
+#endif
+}
+
+Address AppleBackend::getSP(ucontext_t* context) {
+#ifdef CRASHY_ARCH_X64
+    return context->uc_mcontext->__ss.__rsp;
+#elif defined(CRASHY_ARCH_ARM64)
+    return context->uc_mcontext->__ss.__sp;
 #else
 #error Unsupported architecture
 #endif

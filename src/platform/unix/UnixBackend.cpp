@@ -5,12 +5,17 @@
 #include <util/debug.hpp>
 #include <util/thread.hpp>
 #include <thread>
+#include <sys/mman.h>
 #include <unwind.h>
 
 namespace crashy {
 
+// 64 kb stack, should be plenty
+static constexpr size_t ALT_STACK_SIZE = 64 * 1024;
+
 // scary
 static UnixBackend* g_backend;
+static thread_local StackBounds g_stackBounds;
 
 void UnixBackend::setup() {}
 
@@ -19,7 +24,29 @@ void UnixBackend::installDefaultProviders(CrashHandler& handler) {
     handler.addExceptionClassifier(new UnixSignalClassifier());
 }
 
-ExceptionKind UnixBackend::signalToExceptionKind(int signal, siginfo_t* info) {
+bool UnixBackend::isStackOverflow(int signal, siginfo_t* info, ucontext_t* context) {
+    if (signal != SIGSEGV) return false;
+    // if we don't have cached stack values, this thread never enabled the stack overflow guard
+    if (!g_stackBounds) return false;
+
+    // kind of arbitrary
+    constexpr size_t HEADROOM = 65536;
+
+    auto sp = this->getSP(context);
+    Address addr = info->si_addr;
+
+    // check if stack pointer is outside the stack or very close to the lower boundary
+    if (sp < g_stackBounds.low) return true;
+    if (sp.distance(g_stackBounds.low) > HEADROOM) return false;
+
+    return addr <= sp;
+}
+
+ExceptionKind UnixBackend::signalToExceptionKind(int signal, siginfo_t* info, ucontext_t* context) {
+    if (this->isStackOverflow(signal, info, context)) {
+        return ExceptionKind::StackOverflow;
+    }
+
     switch (signal) {
         case SIGSEGV:
         case SIGBUS:
@@ -49,7 +76,7 @@ Address UnixBackend::getFaultAddress(int signal, siginfo_t* signalInfo, ucontext
 }
 
 void UnixBackend::buildRawCrash(RawCrash& crash, int signal, siginfo_t* signalInfo, ucontext_t* context) {
-    crash.kind = this->signalToExceptionKind(signal, signalInfo);
+    crash.kind = this->signalToExceptionKind(signal, signalInfo, context);
     crash.nativeCode = (uint32_t)signal;
     crash.nativeSubcode = signalInfo->si_code;
     crash.instructionAddress = this->getPC(context);
@@ -127,7 +154,7 @@ Result<> UnixBackend::install() {
     action.sa_sigaction = +[](int signal, siginfo_t* signalInfo, void* vcontext) {
         g_backend->signalHandler(signal, signalInfo, (ucontext_t*)vcontext);
     };
-    action.sa_flags = SA_SIGINFO;
+    action.sa_flags = SA_SIGINFO | SA_ONSTACK;
     sigemptyset(&action.sa_mask);
 
     sigaction(SIGSEGV, &action, nullptr);
@@ -139,6 +166,31 @@ Result<> UnixBackend::install() {
     sigaction(SIGTRAP, &action, nullptr);
 
     return Ok();
+}
+
+Result<void*> UnixBackend::enableStackOverflowGuard() {
+    // create an alternate sig stack
+
+    void* mem = mmap(nullptr, ALT_STACK_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (mem == MAP_FAILED) {
+        return Err(Error::format(ErrorKind::Other, "Failed to allocate alternate stack: {}", strerror(errno)));
+    }
+
+    stack_t ss{};
+    ss.ss_sp = mem;
+    ss.ss_flags = 0;
+    ss.ss_size = ALT_STACK_SIZE;
+
+    sigaltstack(&ss, nullptr);
+
+    g_stackBounds = this->getCurrentStackBounds();
+    fmt::println("Stack bounds: {} - {}", g_stackBounds.low, g_stackBounds.high);
+
+    return Ok(mem);
+}
+
+void UnixBackend::freeStackOverflowStack(void* stack) {
+    munmap(stack, ALT_STACK_SIZE);
 }
 
 void UnixBackend::handlerThread() {

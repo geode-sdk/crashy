@@ -20,6 +20,13 @@ public:
     virtual void setup() = 0;
     virtual void installDefaultProviders(CrashHandler& handler) {}
     virtual Result<> install() = 0;
+    virtual Result<void*> enableStackOverflowGuard() {
+        return Err(ErrorKind::Unsupported);
+    }
+    virtual void freeStackOverflowStack(void* stack) {
+        // must be overriden if enable is
+        crashy::breakpointOrDie();
+    }
 
     /// Converts the raw crash data into a structured crash context
     virtual void capture(CrashContext& ctx, const RawCrash& raw, CaptureMode mode) = 0;

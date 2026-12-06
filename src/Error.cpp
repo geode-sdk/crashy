@@ -5,6 +5,7 @@ namespace crashy {
 std::string_view errorKindName(ErrorKind kind) {
     switch (kind) {
         case ErrorKind::Unimplemented: return "Unimplemented";
+        case ErrorKind::Unsupported: return "Unsupported";
         case ErrorKind::Other: return "Other";
     }
 
@@ -14,6 +15,7 @@ std::string_view errorKindName(ErrorKind kind) {
 static std::string_view basicMessage(ErrorKind kind) {
     switch (kind) {
         case ErrorKind::Unimplemented: return "This feature is not yet implemented";
+        case ErrorKind::Unsupported: return "This feature is not supported on this platform";
         case ErrorKind::Other: return "An unknown error occurred";
     }
 

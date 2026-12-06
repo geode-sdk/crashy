@@ -15,6 +15,7 @@
 int main() {
     auto h = crashy::CrashHandler::create();
     h->install().unwrap();
+    auto guard = h->enableStackOverflowGuard().unwrap();
 
     function();
 

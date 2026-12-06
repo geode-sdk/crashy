@@ -41,6 +41,26 @@ Result<> CrashHandler::install() {
     return m_impl->m_backend->install();
 }
 
+void AltStackGuard::freeStack(void* stack) {
+    CrashHandler::Impl::get()->m_backend->freeStackOverflowStack(stack);
+}
+
+void AltStackGuard::leak() {
+    // NOLINTNEXTLINE(bugprone-unused-return-value)
+    (void) m_stack.release();
+}
+
+Result<AltStackGuard> CrashHandler::enableStackOverflowGuard() {
+    return m_impl->m_backend->enableStackOverflowGuard().map([](void* stack) {
+        return AltStackGuard {
+            .m_stack = AltStackGuard::StackPtr{
+                stack,
+                &AltStackGuard::freeStack
+            }
+        };
+    });
+}
+
 CrashHandler::Impl::Impl() {
     m_config.lock() = std::make_shared<Config>();
 }

@@ -13,12 +13,23 @@ struct UnixExceptionData {
     siginfo_t* info;
 };
 
+struct StackBounds {
+    Address low;
+    Address high;
+
+    operator bool() const {
+        return low && high;
+    }
+};
+
 class UnixBackend : public PlatformBackend {
 public:
     void setup() override;
     void installDefaultProviders(CrashHandler& handler) override;
 
     Result<> install() override;
+    Result<void*> enableStackOverflowGuard() override;
+    void freeStackOverflowStack(void* stack) override;
 
     void capture(CrashContext& ctx, const RawCrash& raw, CaptureMode mode) override;
     void fallbackSink(const CrashReport& report) override;
@@ -29,14 +40,18 @@ protected:
     std::optional<RawCrash> m_oldCrash;
     struct sigaction m_oldAbort;
 
+    virtual StackBounds getCurrentStackBounds() = 0;
+
     virtual void handlerThread();
     virtual void signalHandler(int signal, siginfo_t* signalInfo, ucontext_t* vcontext);
     virtual void buildRawCrash(RawCrash& crash, int signal, siginfo_t* signalInfo, ucontext_t* context);
     /// Runs as part of buildRawCrash
     virtual void buildRawBacktrace(RawCrash& crash);
-    virtual ExceptionKind signalToExceptionKind(int signal, siginfo_t* info);
+    virtual ExceptionKind signalToExceptionKind(int signal, siginfo_t* info, ucontext_t* context);
+    virtual bool isStackOverflow(int signal, siginfo_t* info, ucontext_t* context);
 
     virtual Address getPC(ucontext_t* context) = 0;
+    virtual Address getSP(ucontext_t* context) = 0;
     virtual Address getFaultAddress(int signal, siginfo_t* signalInfo, ucontext_t* context);
 
     virtual void captureThreadName(CrashContext& ctx, const RawCrash& rawCrash) = 0;
