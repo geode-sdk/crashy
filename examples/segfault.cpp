@@ -1,7 +1,7 @@
 #include <crashy/crashy.hpp>
 
 [[gnu::noinline]] void function() {
-    volatile int* ptr = nullptr;
+    auto ptr = (volatile int*)0x1234567890;
     *ptr = 42;
 }
 
