@@ -1,5 +1,6 @@
 #include "WindowsBackend.hpp"
 #include <crashy/builtin/windows/WindowsExceptionClassifier.hpp>
+#include <crashy/util/Platform.hpp>
 #include "builtin/DbgHelpSymbolizer.hpp"
 #include <core/CrashHandlerImpl.hpp>
 #include <util/debug.hpp>
@@ -8,6 +9,7 @@
 #include <asp/thread/Thread.hpp>
 
 #include <signal.h>
+#include <winternl.h>
 #include <winnt.h>
 #include <tlhelp32.h>
 
@@ -43,8 +45,49 @@ static ExceptionKind convertExceptionKind(DWORD code) {
             return ExceptionKind::Integer;
         case EXCEPTION_STACK_OVERFLOW:
             return ExceptionKind::StackOverflow;
+        case CPP_EXCEPTION_NUMBER:
+            return ExceptionKind::CppException;
         default: return ExceptionKind::Other;
     }
+}
+
+static Address getFaultAddress(DWORD code, std::span<const ULONG_PTR> information) {
+    switch (code) {
+        case EXCEPTION_ACCESS_VIOLATION:
+        case EXCEPTION_IN_PAGE_ERROR: {
+            if (information.size() >= 2) {
+                return information[1];
+            }
+        } break;
+    }
+
+    return {};
+}
+
+using GetCurrentThreadStackLimits_t = decltype(GetCurrentThreadStackLimits);
+
+static StackBounds getStackBounds() {
+    auto func = (GetCurrentThreadStackLimits_t*)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetCurrentThreadStackLimits");
+    if (func) {
+        ULONG_PTR low, high;
+        func(&low, &high);
+        return StackBounds(low, high);
+    }
+
+    // On windows versions before 8, this function is unavailable so read from teb
+
+    auto tib = (NT_TIB*)NtCurrentTeb();
+    Address high = tib->StackBase;
+
+    // Read DeallocationStack field which is undocumented
+#ifdef CRASHY_ARCH_X64
+    size_t offset = 0x1478;
+#else
+    size_t offset = 0xe0c;
+#endif
+    Address low = *(Address*)((uintptr_t)tib + offset);
+
+    return StackBounds(low, high);
 }
 
 static void buildRawCrash(
@@ -64,17 +107,14 @@ static void buildRawCrash(
     crash.nativeCode = exception ? exception->ExceptionCode : 0;
     crash.nativeSubcode = 0;
     crash.instructionAddress = context->Rip;
-    crash.faultAddress = information.size() > 1 ? Address{information[1]} : Address{};
+    crash.faultAddress = getFaultAddress(crash.nativeCode, information);
     crash.nativeContext = context;
     crash.nativeInfo = exception;
     crash.exceptionCause = detail;
     crash.threadId = getThreadId();
     crash.threadHandle = getThreadHandle();
     crash.skipFrames = (uint8_t)skipFrames;
-
-    ULONG_PTR stackLo, stackHi;
-    GetCurrentThreadStackLimits(&stackLo, &stackHi);
-    crash.stackBounds = StackBounds(stackLo, stackHi);
+    crash.stackBounds = getStackBounds();
 }
 
 static void buildRawCrash(RawCrash& crash, LPEXCEPTION_POINTERS info) {
@@ -253,7 +293,6 @@ void WindowsBackend::capture(CrashContext& ctx, const RawCrash& raw, CaptureMode
 using GetThreadDescription_t = decltype(GetThreadDescription);
 
 void WindowsBackend::captureThreadName(CrashContext& ctx, const RawCrash& rawCrash) {
-    // TODO: this seems wrong and prints crashy-handler
     auto kbase = GetModuleHandleW(L"kernelbase.dll");
     auto fn = (GetThreadDescription_t*)GetProcAddress(kbase, "GetThreadDescription");
 
@@ -312,6 +351,7 @@ void WindowsBackend::captureRegisters(CrashContext& ctx, const CONTEXT& context)
 void WindowsBackend::captureImages(CrashContext& ctx) {
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
     if (snap == INVALID_HANDLE_VALUE) {
+        ctx.addProcessingError(fmt::format("Failed to create th32 snapshot: {}", GetLastError()));
         crashy::breakpointIfDebug();
         return;
     }

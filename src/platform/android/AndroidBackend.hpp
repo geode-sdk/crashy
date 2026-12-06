@@ -8,6 +8,7 @@ namespace crashy {
 
 class AndroidBackend final : public LinuxBackend {
 public:
+    void installDefaultProviders(CrashHandler& handler) override;
     void addUnwindHook(AndroidUnwindHook* hook);
     unwindstack::LocalMaps* maps() const;
 

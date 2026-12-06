@@ -2,6 +2,7 @@
 #include "AndroidUnwinder.hpp"
 #include <crashy/util/Platform.hpp>
 #include <crashy/util/demangle.hpp>
+#include <crashy/builtin/android/AndroidAbortClassifier.hpp>
 #include <util/debug.hpp>
 #include <unwindstack/Maps.h>
 #include <unwindstack/RegsArm64.h>
@@ -69,7 +70,6 @@ void AndroidBackend::captureImages(CrashContext& ctx) {
             || n.starts_with("/system/usr")
             || n.starts_with("/dmabuf")
             // || n.starts_with("/data/user_de/0/com.geode.launcher/cache")
-            || n.starts_with("/data/user_de/0/")
         ) {
             continue;
         }
@@ -96,6 +96,7 @@ void AndroidBackend::captureImages(CrashContext& ctx) {
     }
 
     commit();
+    ctx.sortImages();
 }
 
 void AndroidBackend::captureStack(CrashContext& ctx, const RawCrash& raw, CaptureMode mode, uint8_t skipFrames) {
@@ -110,7 +111,7 @@ void AndroidBackend::captureStack(CrashContext& ctx, const RawCrash& raw, Captur
         m_maps.get(),
         Regs::CreateFromUcontext(Regs::CurrentArch(), context),
         m_memory,
-        m_unwindHooks
+        mode == CaptureMode::Full ? m_unwindHooks : std::span<AndroidUnwindHook* const>{}
     );
 
     unwinder.SetArch(Regs::CurrentArch());
@@ -167,6 +168,11 @@ void AndroidBackend::captureStack(CrashContext& ctx, const RawCrash& raw, Captur
     } else if (error.code != ERROR_NONE) {
         ctx.stackTruncation = StackTruncation::Other;
     }
+}
+
+void AndroidBackend::installDefaultProviders(CrashHandler& handler) {
+    LinuxBackend::installDefaultProviders(handler);
+    handler.addExceptionClassifier(new AndroidAbortClassifier());
 }
 
 void AndroidBackend::addUnwindHook(AndroidUnwindHook* hook) {

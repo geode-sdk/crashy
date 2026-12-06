@@ -1,7 +1,7 @@
 #include <crashy/crashy.hpp>
 #ifdef __linux__
 # include <fenv.h>
-#else
+#elif defined(_WIN32)
 # include <float.h>
 #endif
 
@@ -14,7 +14,7 @@ int main() {
     /// Override float behavior to raise instead of ignoring division by zero
 #ifdef __linux__
     feenableexcept(FE_DIVBYZERO | FE_INVALID);
-#else
+#elif defined(_WIN32)
     unsigned int cw = 0;
     _controlfp_s(&cw, 0, _EM_ZERODIVIDE);
 #endif

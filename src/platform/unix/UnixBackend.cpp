@@ -122,7 +122,7 @@ void UnixBackend::signalHandler(int signal, siginfo_t* signalInfo, ucontext_t* v
 
     auto h = CrashHandler::Impl::get();
     if (!h->shouldCatch(crash)) {
-        return;
+        std::_Exit(EXIT_FAILURE);
     }
 
     // shouldCatch returning means we definitely are the only crash handler currently running,
@@ -184,12 +184,12 @@ Result<void*> UnixBackend::enableStackOverflowGuard() {
     sigaltstack(&ss, nullptr);
 
     g_stackBounds = this->getCurrentStackBounds();
-    fmt::println("Stack bounds: {} - {}", g_stackBounds.low, g_stackBounds.high);
 
     return Ok(mem);
 }
 
 void UnixBackend::freeStackOverflowStack(void* stack) {
+    sigaltstack(nullptr, nullptr);
     munmap(stack, ALT_STACK_SIZE);
 }
 

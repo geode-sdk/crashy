@@ -153,6 +153,10 @@ std::optional<DbgHelpSymbol> DbgHelpSession::lookup(Address address) {
     auto entry = SymFunctionTableAccess64(m_process, (DWORD64)address);
     if (entry) {
         auto moduleBase = SymGetModuleBase64(m_process, (DWORD64)address);
+        if (moduleBase == 0) {
+            return std::nullopt;
+        }
+
         auto runtimeFunction = static_cast<PRUNTIME_FUNCTION>(entry);
         auto unwindInfo = reinterpret_cast<PUNWIND_INFO>(moduleBase + runtimeFunction->UnwindInfoAddress);
 

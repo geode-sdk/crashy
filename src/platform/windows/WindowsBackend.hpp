@@ -7,6 +7,8 @@
 
 namespace crashy {
 
+static constexpr uint32_t CPP_EXCEPTION_NUMBER = 0xe06d7363;
+
 struct CustomUnwindEntry;
 
 struct WalkFrame {

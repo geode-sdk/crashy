@@ -75,8 +75,8 @@ endif()
 
 if (NOT TARGET asp)
     CPMAddPackage("gh:dankmeme01/asp2@1.6.6")
-    list(APPEND LINK_LIBS asp)
 endif()
+list(APPEND LINK_LIBS asp)
 # ---------------------
 
 

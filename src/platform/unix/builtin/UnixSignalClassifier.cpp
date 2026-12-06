@@ -9,6 +9,11 @@ bool UnixSignalClassifier::classify(CrashContext& ctx, ExceptionInfo& info) noex
     auto data = static_cast<UnixExceptionData*>(ctx.exception.nativeData);
     CRASHY_ASSERT(data);
 
+    if (info.kind == ExceptionKind::StackOverflow) {
+        ctx.exceptionDescription = "The thread has exhausted its stack space";
+        return true;
+    }
+
     switch (info.nativeCode) {
         case SIGSEGV: {
             std::string subreason;
@@ -67,6 +72,10 @@ bool UnixSignalClassifier::classify(CrashContext& ctx, ExceptionInfo& info) noex
 
         case SIGTRAP: {
             ctx.exceptionDescription = fmt::format("Breakpoint hit at {}", info.instructionAddress);
+        } break;
+
+        case SIGABRT: {
+            ctx.exceptionDescription = "Program was aborted, such as by calling abort() or due to a failed assertion";
         } break;
 
         default: return false;

@@ -43,7 +43,7 @@ public:
     /// Some platforms handle the crash on the same thread where it occurred, so it shall be called inline there.
     void onCrash(const RawCrash& raw, const RawCrash* initial = nullptr) noexcept;
 
-    void process(CrashContext& ctx, bool minimal);
+    void process(CrashContext& ctx, bool minimal, const RawCrash* initialCrash);
     void postProcess(CrashContext& ctx);
 
     std::shared_ptr<Config> config() {

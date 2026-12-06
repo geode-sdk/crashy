@@ -6,7 +6,6 @@
 
 namespace crashy {
 
-static constexpr uint32_t CPP_EXCEPTION_NUMBER = 0xe06d7363;
 // the error code wine raises when a non-existent imported function gets invoked
 static constexpr uint32_t EXCEPTION_WINE_STUB = 0x80000100;
 

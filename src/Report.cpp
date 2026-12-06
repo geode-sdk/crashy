@@ -57,6 +57,12 @@ void ReportBuilder::setMinimal(bool minimal) {
     m_impl->data.minimal = minimal;
 }
 
+void ReportBuilder::removeSection(std::string_view title) {
+    std::erase_if(m_impl->data.sections, [&](const ReportSection& section) {
+        return section.title == title;
+    });
+}
+
 CrashContext& ReportBuilder::context() {
     return m_impl->ctx;
 }
@@ -122,13 +128,22 @@ std::string CrashReport::stringify() const {
         out += '\n';
     }
 
+    if (m_impl->data.minimal) {
+        out += "WARNING: Another crash was encountered while handling the first crash, so the report is in minimal mode. The information below relates to the second crash that happened.\n";
+    } else if (m_impl->data.degraded) {
+        out += "WARNING: The crash report is considered degraded because of failures during the handling of this crash. It may contain incomplete data.\n";
+    }
+    if (m_impl->data.degraded || m_impl->data.minimal) {
+        out += '\n';
+    }
+
     for (auto& section : m_impl->data.sections) {
         out += fmt::format("=== {} ===\n", section.title);
         out += section.body;
         out += '\n';
     }
 
-    // TODO: metadata, degraded./.
+    // TODO: metadata?
 
     return out;
 }

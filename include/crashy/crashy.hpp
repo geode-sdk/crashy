@@ -1,3 +1,4 @@
+#pragma once
 #include "CrashHandler.hpp"
 #include "Extensions.hpp"
 #include "Report.hpp"

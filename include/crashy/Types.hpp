@@ -150,6 +150,7 @@ struct CrashContext {
     /// Filled by classifiers
     std::string exceptionDescription;
     std::string threadName;
+    asp::SystemTime crashTime;
 
     /// Invariant: the images must be sorted by ascending address.
     /// `sortImages` is provided as a helper for this.
@@ -159,12 +160,22 @@ struct CrashContext {
     /// Usually this happens with stack overflows, or otherwise if the amount of stack frames exceeds the limit.
     StackTruncation stackTruncation = StackTruncation::None;
     std::vector<Register> registers;
+
+    /// Processing errors encountered during crash handling, see `addProcessingError`.
+    std::vector<std::string> processingErrors;
+
+    /// Custom data pointer that can be overriden by the user of the library
     void* userData = nullptr;
 
     Image* imageFor(Address address) const;
     Image* imageByName(std::string_view name);
 
     void sortImages();
+
+    /// This can be called to mark the crash report as 'degraded', and add an error message to the list of encountered errors.
+    /// You can use this in a custom provider if you run into a severe error, which may lead to the crash report being incomplete or invalid.
+    /// The error will be displayed in the generated crash report.
+    void addProcessingError(std::string error);
 
     /// Returns the address in a `module.dll + 0x1234` form if it's inside a valid image, and an absolute address form otherwise.
     /// If `alwaysShowAbsolute` is true then absolute address is always returned, e.g. `0x12345678 (module.dll + 0x5678)`.

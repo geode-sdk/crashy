@@ -151,6 +151,8 @@ void AppleBackend::captureImages(CrashContext& ctx) {
             });
         }
     }
+
+    ctx.sortImages();
 }
 
 }

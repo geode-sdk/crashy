@@ -114,6 +114,7 @@ void CrashHandler::Impl::onCrash(const RawCrash& raw, const RawCrash* initial) n
     }
 
     CrashContext ctx{};
+    ctx.crashTime = asp::SystemTime::now();
 
     // set common exception data
     ctx.exception.kind = raw.kind;
@@ -123,10 +124,8 @@ void CrashHandler::Impl::onCrash(const RawCrash& raw, const RawCrash* initial) n
     ctx.exception.instructionAddress = raw.instructionAddress;
     ctx.exception.faultAddress = raw.faultAddress;
 
-    // TODO: handle initial crash
-
     m_backend->capture(ctx, raw, minimal ? CaptureMode::Minimal : CaptureMode::Full);
-    this->process(ctx, minimal);
+    this->process(ctx, minimal, initial);
     this->postProcess(ctx);
 }
 
@@ -194,7 +193,44 @@ static std::string buildImageSection(CrashContext& ctx) {
     return out;
 }
 
-void CrashHandler::Impl::process(CrashContext& ctx, bool minimal) {
+static std::string buildCaptureErrorsSection(CrashContext& ctx) {
+    std::string out;
+
+    for (auto& err : ctx.processingErrors) {
+        out += fmt::format("- {}\n", err);
+    }
+
+    return out;
+}
+
+static std::string buildInitialCrashSection(CrashContext& ctx, const RawCrash& crash) {
+    std::string out = "The crash described above happened during the handling of another crash, which is described below:\n";
+
+    // do a very compact summary of the crash
+    auto faultyModule = ctx.imageFor(crash.instructionAddress);
+    out += fmt::format(
+        "Faulty Module: {}\n"
+        "Instruction Address: {}\n"
+        "Exception Code: 0x{:x} ({})\n"
+        "Crashed thread ID: {}\n",
+        faultyModule ? faultyModule->name : "<unknown>",
+        ctx.prettyAddress(crash.instructionAddress, true),
+        crash.nativeCode, crash.kind,
+        crash.threadId
+    );
+
+    return out;
+}
+
+static std::string buildDefaultPrelude(CrashContext& ctx) {
+    return fmt::format(
+        "{}\n"
+        "The program ran into a fatal error and crashed. Below is a report that identifies the cause of the crash.\n",
+        ctx.crashTime.toString(true)
+    );
+}
+
+void CrashHandler::Impl::process(CrashContext& ctx, bool minimal, const RawCrash* initialCrash) {
     auto config = this->config();
 
     if (!minimal) {
@@ -219,14 +255,29 @@ void CrashHandler::Impl::process(CrashContext& ctx, bool minimal) {
         }
     }
 
+    bool degradedStack = ctx.stackTruncation != StackTruncation::None && ctx.stackTruncation != StackTruncation::TooManyFrames;
+    bool processingErrors = !ctx.processingErrors.empty();
+    bool degraded = degradedStack || processingErrors;
+
     ReportBuilder builder{ctx};
     builder.setMinimal(minimal);
-    // TODO: set degraded?
+    builder.setDegraded(degraded);
+
+    // set default prelude, which can be overriden by a provider
+    builder.setPrelude(buildDefaultPrelude(ctx));
 
     // add default report sections
     builder.addSection(SectionOrder::Exception, "Exception Information", buildExceptionSection(ctx));
     builder.addSection(SectionOrder::Stack, "Stack trace", buildStackSection(ctx));
     builder.addSection(SectionOrder::Registers, "Register states", buildRegSection(ctx));
+
+    if (processingErrors) {
+        builder.addSection(SectionOrder::CaptureErrors, "Errors during handling", buildCaptureErrorsSection(ctx));
+    }
+
+    if (minimal && initialCrash) {
+        builder.addSection(SectionOrder::OriginalCrash, "Initial crash", buildInitialCrashSection(ctx, *initialCrash));
+    }
 
 #ifdef CRASHY_DEBUG
     builder.addSection(SectionOrder::Images, "Loaded Images", buildImageSection(ctx));

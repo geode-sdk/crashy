@@ -5,6 +5,11 @@
 namespace crashy {
 
 bool DlAddrSymbolizer::symbolize(CrashContext& ctx, StackFrame& frame) noexcept {
+    if (!frame.symbol.empty()) {
+        // already set
+        return false;
+    }
+
     Dl_info info{};
     if (!dladdr(frame.address, &info)) {
         return false;

@@ -81,6 +81,10 @@ void CrashContext::sortImages() {
     std::ranges::sort(this->images, std::less{}, &Image::base);
 }
 
+void CrashContext::addProcessingError(std::string error) {
+    this->processingErrors.push_back(std::move(error));
+}
+
 Image* CrashContext::imageFor(Address address) const {
     auto it = std::ranges::upper_bound(this->images, address, std::less{}, &Image::base);
     if (it == this->images.begin()) {
