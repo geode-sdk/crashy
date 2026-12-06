@@ -25,6 +25,7 @@ struct RawCrash {
 
     // raw backtrace frames
     uint16_t frameCount = 0;
+    bool framesOverflow = false;
     std::array<Address, 128> frames;
 };
 

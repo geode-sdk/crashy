@@ -158,6 +158,19 @@ static std::string buildStackSection(CrashContext& ctx) {
         out += fmt::format("- {}\n", frame.toString());
     }
 
+    switch (ctx.stackTruncation) {
+        case StackTruncation::None: break;
+        case StackTruncation::TooManyFrames: {
+            out += "- <stack trace is too long, so it was truncated from here>\n";
+        } break;
+        case StackTruncation::UnwindFailure: {
+            out += "- <stack trace is incomplete due to an unwind failure>\n";
+        } break;
+        case StackTruncation::Other: {
+            out += "- <stack trace may be incomplete or corrupted due to an unknown reason>\n";
+        } break;
+    }
+
     return out;
 }
 

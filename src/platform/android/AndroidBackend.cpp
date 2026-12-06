@@ -157,6 +157,16 @@ void AndroidBackend::captureStack(CrashContext& ctx, const RawCrash& raw, Captur
 
         ctx.frames.push_back(std::move(sframe));
     }
+
+    // set error
+    auto error = unwinder.LastError();
+    if (error.code == ERROR_MAX_FRAMES_EXCEEDED) {
+        ctx.stackTruncation = StackTruncation::TooManyFrames;
+    } else if (error.code == ERROR_UNWIND_INFO || error.code == ERROR_INVALID_MAP || error.code == ERROR_REPEATED_FRAME || error.code == ERROR_INVALID_ELF) {
+        ctx.stackTruncation = StackTruncation::UnwindFailure;
+    } else if (error.code != ERROR_NONE) {
+        ctx.stackTruncation = StackTruncation::Other;
+    }
 }
 
 void AndroidBackend::addUnwindHook(AndroidUnwindHook* hook) {

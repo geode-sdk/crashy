@@ -134,6 +134,17 @@ struct ExceptionInfo {
     void* nativeData = nullptr;
 };
 
+enum class StackTruncation : uint8_t {
+    /// The stack is complete, and ends at the expected entry point (e.g. thread start)
+    None,
+    /// The stack is truncated, due to there being too many stack frames.
+    TooManyFrames,
+    /// The stack is truncated due to an unwind failure. The entire stack trace may be corrupted and shouldn't be relied upon.
+    UnwindFailure,
+    /// The stack may be truncated or corrupted due to an unknown reason.
+    Other,
+};
+
 struct CrashContext {
     ExceptionInfo exception;
     /// Filled by classifiers
@@ -144,6 +155,9 @@ struct CrashContext {
     /// `sortImages` is provided as a helper for this.
     std::vector<Image> images;
     std::vector<StackFrame> frames;
+    /// If the stack is cut off and incomplete, this may be set to a value other than `None` to indicate the reason.
+    /// Usually this happens with stack overflows, or otherwise if the amount of stack frames exceeds the limit.
+    StackTruncation stackTruncation = StackTruncation::None;
     std::vector<Register> registers;
     void* userData = nullptr;
 

@@ -92,6 +92,7 @@ void UnixBackend::buildRawBacktrace(RawCrash& crash) {
     _Unwind_Backtrace([](_Unwind_Context* ctx, void* arg) {
         auto crash = (RawCrash*)arg;
         if (crash->frameCount >= crash->frames.size()) {
+            crash->framesOverflow = true;
             return _URC_END_OF_STACK;
         }
 
@@ -110,7 +111,6 @@ void UnixBackend::buildRawBacktrace(RawCrash& crash) {
             crash->skipFrames = crash->frameCount;
         }
 
-        // i dont know
         crash->frames[crash->frameCount++] = ip;
         return _URC_NO_REASON;
     }, &crash);
@@ -225,6 +225,10 @@ void UnixBackend::captureException(CrashContext& ctx, const RawCrash& rawCrash) 
 }
 
 void UnixBackend::captureStack(CrashContext& ctx, const RawCrash& raw, CaptureMode mode, uint8_t skipFrames) {
+    if (raw.framesOverflow) {
+        ctx.stackTruncation = StackTruncation::TooManyFrames;
+    }
+
     ctx.frames = asp::iter::from(raw.frames)
         .take(raw.frameCount)
         .skip(skipFrames)
