@@ -91,7 +91,8 @@ endif()
 # ---------------------
 
 
-# for Geode
+# Add the library itself
+# ---------------------
 if (CRASHY_AS_INTERFACE)
     add_library(crashy INTERFACE)
     target_include_directories(crashy INTERFACE include)
@@ -112,12 +113,21 @@ else()
 endif()
 
 target_compile_definitions(crashy PUBLIC ${PLATFORM_DEFINITIONS})
+# ---------------------
 
+
+# Options
+# ---------------------
 if (CRASHY_DEBUG)
     target_compile_definitions(crashy PUBLIC CRASHY_DEBUG)
 endif()
 
+# ---------------------
+
+
 # Tests / examples
+# ---------------------
 if (CRASHY_BUILD_EXAMPLES)
     add_subdirectory(examples)
 endif()
+# ---------------------
