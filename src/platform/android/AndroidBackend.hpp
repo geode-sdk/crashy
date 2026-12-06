@@ -9,6 +9,7 @@ namespace crashy {
 class AndroidBackend final : public LinuxBackend {
 public:
     void addUnwindHook(AndroidUnwindHook* hook);
+    unwindstack::LocalMaps* maps() const;
 
 protected:
     std::shared_ptr<unwindstack::Memory> m_memory;

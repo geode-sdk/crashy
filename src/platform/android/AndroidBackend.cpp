@@ -173,6 +173,10 @@ void AndroidBackend::addUnwindHook(AndroidUnwindHook* hook) {
     m_unwindHooks.push_back(hook);
 }
 
+LocalMaps* AndroidBackend::maps() const {
+    return m_maps.get();
+}
+
 std::unique_ptr<PlatformBackend> createPlatformBackend() {
     return std::make_unique<AndroidBackend>();
 }
