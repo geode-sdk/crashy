@@ -3,20 +3,37 @@
 #include <asp/fs.hpp>
 #include <util/debug.hpp>
 #include <dlfcn.h>
-#include <link.h>
+#include <mach/mach.h>
+#include <mach-o/dyld_images.h>
+#include <mach-o/dyld.h>
 
 namespace crashy {
 
 Address AppleBackend::getPC(ucontext_t* context) {
-    // TODO
+#ifdef CRASHY_ARCH_X64
+    return context->uc_mcontext->__ss.__rip;
+#elif defined(CRASHY_ARCH_ARM64)
+    return context->uc_mcontext->__ss.__pc;
+#else
+#error Unsupported architecture
+#endif
 }
 
 void AppleBackend::captureThreadName(CrashContext& ctx, const RawCrash& rawCrash) {
-    // TODO
+    // thread handle is a mach send port
+    auto port = (mach_port_t)rawCrash.threadHandle;
+
+    thread_extended_info_data_t info{};
+    mach_msg_type_number_t count = THREAD_EXTENDED_INFO_COUNT;
+    if (thread_info(port, THREAD_EXTENDED_INFO, (thread_info_t)&info, &count) == KERN_SUCCESS) {
+        ctx.threadName = info.pth_name;
+    } else {
+        ctx.threadName = fmt::format("Thread {}", rawCrash.threadId);
+    }
 }
 
 void AppleBackend::captureRegisters(CrashContext& ctx, const ucontext_t& context) {
-    auto& ss = context.uc_mcontext;
+    auto& ss = context.uc_mcontext->__ss;
     auto reg = [&](std::string_view name, uintptr_t value) {
         ctx.registers.push_back({
             .name = name,
@@ -24,11 +41,99 @@ void AppleBackend::captureRegisters(CrashContext& ctx, const ucontext_t& context
         });
     };
 
-    // TODO
+#ifdef CRASHY_ARCH_X64
+    reg("RAX", ss.__rax);
+    reg("RBX", ss.__rbx);
+    reg("RCX", ss.__rcx);
+    reg("RDX", ss.__rdx);
+    reg("RSI", ss.__rsi);
+    reg("RDI", ss.__rdi);
+    reg("RSP", ss.__rsp);
+    reg("RBP", ss.__rbp);
+    reg("R8", ss.__r8);
+    reg("R9", ss.__r9);
+    reg("R10", ss.__r10);
+    reg("R11", ss.__r11);
+    reg("R12", ss.__r12);
+    reg("R13", ss.__r13);
+    reg("R14", ss.__r14);
+    reg("R15", ss.__r15);
+    reg("RIP", ss.__rip);
+    reg("RFLAGS", ss.__rflags);
+#elif defined(CRASHY_ARCH_ARM64)
+    reg("X0", ss.__x[0]);
+    reg("X1", ss.__x[1]);
+    reg("X2", ss.__x[2]);
+    reg("X3", ss.__x[3]);
+    reg("X4", ss.__x[4]);
+    reg("X5", ss.__x[5]);
+    reg("X6", ss.__x[6]);
+    reg("X7", ss.__x[7]);
+    reg("X8", ss.__x[8]);
+    reg("X9", ss.__x[9]);
+    reg("X10", ss.__x[10]);
+    reg("X11", ss.__x[11]);
+    reg("X12", ss.__x[12]);
+    reg("X13", ss.__x[13]);
+    reg("X14", ss.__x[14]);
+    reg("X15", ss.__x[15]);
+    reg("X16", ss.__x[16]);
+    reg("X17", ss.__x[17]);
+    reg("X18", ss.__x[18]);
+    reg("X19", ss.__x[19]);
+    reg("X20", ss.__x[20]);
+    reg("X21", ss.__x[21]);
+    reg("X22", ss.__x[22]);
+    reg("X23", ss.__x[23]);
+    reg("X24", ss.__x[24]);
+    reg("X25", ss.__x[25]);
+    reg("X26", ss.__x[26]);
+    reg("X27", ss.__x[27]);
+    reg("X28", ss.__x[28]);
+    reg("FP", ss.__fp);
+    reg("LR", ss.__lr);
+    reg("SP", ss.__sp);
+    reg("PC", ss.__pc);
+    reg("CPSR", ss.__cpsr);
+#else
+#error Unsupported architecture
+#endif
 }
 
+// https://stackoverflow.com/questions/28846503/getting-sizeofimage-and-entrypoint-of-dylib-module
+static size_t getImageSize(struct mach_header_64 const* header) {
+    if (header == nullptr) {
+        return 0;
+    }
+    size_t sz = 0;
+
+    auto lc = (struct load_command const*) (header + 1);
+    for (uint32_t i = 0; i < header->ncmds; i++) {
+        auto seg = (struct segment_command_64 const*) lc;
+        if (lc->cmd == LC_SEGMENT_64 && strcmp(seg->segname, SEG_PAGEZERO) != 0) {
+            sz += seg->vmsize; // Size of segments
+        }
+        lc = (struct load_command const*) ((char *) lc + lc->cmdsize);
+    }
+    return sz;
+}
+
+
 void AppleBackend::captureImages(CrashContext& ctx) {
-    // TODO
+    struct task_dyld_info dyldInfo;
+    mach_msg_type_number_t count = TASK_DYLD_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_DYLD_INFO, (task_info_t)&dyldInfo, &count) == KERN_SUCCESS) {
+        struct dyld_all_image_infos* imageInfos = (struct dyld_all_image_infos*)dyldInfo.all_image_info_addr;
+
+        for (size_t i = 0; i < imageInfos->infoArrayCount; ++i) {
+            auto img = imageInfos->infoArray[i];
+            ctx.images.push_back(Image {
+                .base = Address{img.imageLoadAddress},
+                .size = getImageSize((struct mach_header_64 const*)img.imageLoadAddress),
+                .name = img.imageFilePath,
+            });
+        }
+    }
 }
 
 }

@@ -25,6 +25,10 @@ void LinuxBackend::captureThreadName(CrashContext& ctx, const RawCrash& rawCrash
         debugCheck(res);
     } else {
         ctx.threadName = res.unwrap();
+        // this ends with a newline lol
+        while (ctx.threadName.ends_with('\n')) {
+            ctx.threadName.pop_back();
+        }
     }
 
     if (ctx.threadName.empty()) {

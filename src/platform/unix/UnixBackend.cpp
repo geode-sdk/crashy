@@ -57,7 +57,7 @@ void UnixBackend::buildRawCrash(RawCrash& crash, int signal, siginfo_t* signalIn
     crash.nativeContext = context;
     crash.nativeInfo = signalInfo;
     crash.threadId = getThreadId();
-    crash.threadHandle = 0; // TODO: can pthread_self but may be bad on android?
+    crash.threadHandle = getThreadHandle();
     this->buildRawBacktrace(crash);
 }
 

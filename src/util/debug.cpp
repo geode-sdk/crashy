@@ -19,7 +19,7 @@ void assertionFailure(std::string_view msg) {
     breakpointOrDie();
 }
 
-void warnLog(std::string_view msg) {
+void warnLogImpl(std::string_view msg) {
     fmt::println(stderr, "{}", msg);
 }
 
