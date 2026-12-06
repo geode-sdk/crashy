@@ -13,15 +13,6 @@ struct UnixExceptionData {
     siginfo_t* info;
 };
 
-struct StackBounds {
-    Address low;
-    Address high;
-
-    operator bool() const {
-        return low && high;
-    }
-};
-
 class UnixBackend : public PlatformBackend {
 public:
     void setup() override;

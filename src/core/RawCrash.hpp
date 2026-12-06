@@ -24,9 +24,13 @@ struct RawCrash {
     uint8_t skipFrames = 0;
 
     // raw backtrace frames
+#ifndef CRASHY_IS_WINDOWS
     uint16_t frameCount = 0;
-    bool framesOverflow = false;
     std::array<Address, 128> frames;
+#else
+    StackBounds stackBounds;
+#endif
+    bool framesOverflow = false;
 };
 
 }

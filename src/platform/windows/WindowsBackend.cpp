@@ -3,7 +3,9 @@
 #include "builtin/DbgHelpSymbolizer.hpp"
 #include <core/CrashHandlerImpl.hpp>
 #include <util/debug.hpp>
+#include <util/thread.hpp>
 #include <asp/iter.hpp>
+#include <asp/thread/Thread.hpp>
 
 #include <signal.h>
 #include <winnt.h>
@@ -11,7 +13,12 @@
 
 namespace crashy {
 
+// 128 kb stack, should be plenty
+static constexpr size_t ALT_STACK_SIZE = 128 * 1024;
 static constexpr size_t MAX_FRAMES = 256;
+
+// scary
+static WindowsBackend* g_backend;
 
 static ExceptionKind convertExceptionKind(DWORD code) {
     switch (code) {
@@ -40,7 +47,8 @@ static ExceptionKind convertExceptionKind(DWORD code) {
     }
 }
 
-static RawCrash buildRawCrash(
+static void buildRawCrash(
+    RawCrash& crash,
     PCONTEXT context,
     ExceptionKind kind,
     PEXCEPTION_RECORD exception,
@@ -52,23 +60,25 @@ static RawCrash buildRawCrash(
         exception ? exception->NumberParameters : 0
     };
 
-    return RawCrash {
-        .kind = kind,
-        .nativeCode = exception ? exception->ExceptionCode : 0,
-        .nativeSubcode = 0,
-        .instructionAddress = context->Rip,
-        .faultAddress = information.size() > 1 ? Address{information[1]} : Address{},
-        .nativeContext = context,
-        .nativeInfo = exception,
-        .exceptionCause = detail,
-        .threadId = GetCurrentThreadId(),
-        .threadHandle = (uintptr_t)GetCurrentThread(),
-        .skipFrames = (uint8_t)skipFrames,
-    };
+    crash.kind = kind;
+    crash.nativeCode = exception ? exception->ExceptionCode : 0;
+    crash.nativeSubcode = 0;
+    crash.instructionAddress = context->Rip;
+    crash.faultAddress = information.size() > 1 ? Address{information[1]} : Address{};
+    crash.nativeContext = context;
+    crash.nativeInfo = exception;
+    crash.exceptionCause = detail;
+    crash.threadId = getThreadId();
+    crash.threadHandle = getThreadHandle();
+    crash.skipFrames = (uint8_t)skipFrames;
+
+    ULONG_PTR stackLo, stackHi;
+    GetCurrentThreadStackLimits(&stackLo, &stackHi);
+    crash.stackBounds = StackBounds(stackLo, stackHi);
 }
 
-static RawCrash buildRawCrash(LPEXCEPTION_POINTERS info) {
-    return buildRawCrash(info->ContextRecord, convertExceptionKind(info->ExceptionRecord->ExceptionCode), info->ExceptionRecord);
+static void buildRawCrash(RawCrash& crash, LPEXCEPTION_POINTERS info) {
+    buildRawCrash(crash, info->ContextRecord, convertExceptionKind(info->ExceptionRecord->ExceptionCode), info->ExceptionRecord);
 }
 
 static int sehCapture(EXCEPTION_POINTERS** ptrs, EXCEPTION_POINTERS* ep) {
@@ -76,34 +86,30 @@ static int sehCapture(EXCEPTION_POINTERS** ptrs, EXCEPTION_POINTERS* ep) {
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
-static void report(RawCrash rawCrash) {
+void WindowsBackend::report(RawCrash& rawCrash) {
     auto handler = CrashHandler::Impl::get();
     if (!handler->shouldCatch(rawCrash)) {
         // ignore
         return;
     }
 
-    EXCEPTION_POINTERS* epRecurse = nullptr;
-    __try {
-        handler->onCrash(rawCrash);
-    } __except (sehCapture(&epRecurse, GetExceptionInformation())) {
-        // crash handler crashed, try a minimal handler
-        auto minimal = buildRawCrash(epRecurse);
-
-        // we always will handle it but call this just so we can update the state
-        handler->shouldCatch(minimal);
-
-        __try {
-            handler->onCrash(minimal, &rawCrash);
-        } __except (EXCEPTION_EXECUTE_HANDLER) {
-            // minimal handler crashed, terminate the process
-            crashy::breakpointOrDie();
-        }
+    if (m_currentCrash) {
+        m_oldCrash = std::move(m_currentCrash);
     }
+    m_currentCrash = rawCrash;
+
+    // notify thread
+    m_semaphore.release();
+
+    // our job is done here
+    crashy::hang();
 }
 
 static LONG WINAPI exceptionHandler(LPEXCEPTION_POINTERS info) {
-    report(buildRawCrash(info));
+    // avoid stack allocation
+    static thread_local RawCrash crash{};
+    buildRawCrash(crash, info);
+    g_backend->report(crash);
 
     // execute next handler
     return EXCEPTION_CONTINUE_SEARCH;
@@ -113,7 +119,9 @@ static LONG WINAPI exceptionHandler(LPEXCEPTION_POINTERS info) {
     CONTEXT ctx{};
     RtlCaptureContext(&ctx);
 
-    report(buildRawCrash(&ctx, ExceptionKind::Abort, nullptr, message, 1));
+    RawCrash crash{};
+    buildRawCrash(crash, &ctx, ExceptionKind::Abort, nullptr, message, 1);
+    g_backend->report(crash);
 
     // abort cannot be ignored, so always terminate
     crashy::breakpointOrDie();
@@ -162,8 +170,28 @@ static std::string wideToUtf8(const wchar_t* ptr) {
     return asp::fs::Path::fromWide(ptr).string();
 }
 
+static LONG WINAPI stackOverflowHandler(LPEXCEPTION_POINTERS info) {
+    if (info->ExceptionRecord->ExceptionCode != EXCEPTION_STACK_OVERFLOW) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+
+    // redirect to regular handler
+    return exceptionHandler(info);
+}
+
 Result<> WindowsBackend::install() {
+    CRASHY_ASSERT(!g_backend && "handler backend already installed");
+    g_backend = this;
+
+    // one thread handles the first crash, second a potential minimal crash
+    for (size_t i = 0; i < 2; i++) {
+        std::thread([this] {
+            this->handlerThread();
+        }).detach();
+    }
+
     SetUnhandledExceptionFilter(exceptionHandler);
+    AddVectoredExceptionHandler(1, stackOverflowHandler);
 
     // some behavior ends up either abort()ing or fastfail()ing, which does not go through seh
     // install manual handlers for it
@@ -191,6 +219,27 @@ Result<> WindowsBackend::install() {
     return Ok();
 }
 
+Result<void*> WindowsBackend::enableStackOverflowGuard() {
+    ULONG size = ALT_STACK_SIZE;
+    SetThreadStackGuarantee(&size);
+    return Ok(nullptr);
+}
+
+// nothing to free
+void WindowsBackend::freeStackOverflowStack(void* stack) {}
+
+void WindowsBackend::handlerThread() {
+    asp::_setThreadName("crashy-handler");
+
+    // wait for a crash notification
+    m_semaphore.acquire();
+
+    // we got a crash!
+    CRASHY_ASSERT(m_currentCrash);
+    auto previousCrash = m_oldCrash ? &m_oldCrash.value() : nullptr;
+    CrashHandler::Impl::get()->onCrash(*m_currentCrash, previousCrash);
+}
+
 void WindowsBackend::capture(CrashContext& ctx, const RawCrash& raw, CaptureMode mode) {
     auto context = (const CONTEXT*)raw.nativeContext;
 
@@ -198,12 +247,13 @@ void WindowsBackend::capture(CrashContext& ctx, const RawCrash& raw, CaptureMode
     this->captureException(ctx, raw);
     this->captureRegisters(ctx, *context);
     this->captureImages(ctx);
-    this->captureStack(ctx, *context, mode, raw.skipFrames);
+    this->captureStack(ctx, raw.stackBounds, *context, mode, raw.skipFrames);
 }
 
 using GetThreadDescription_t = decltype(GetThreadDescription);
 
 void WindowsBackend::captureThreadName(CrashContext& ctx, const RawCrash& rawCrash) {
+    // TODO: this seems wrong and prints crashy-handler
     auto kbase = GetModuleHandleW(L"kernelbase.dll");
     auto fn = (GetThreadDescription_t*)GetProcAddress(kbase, "GetThreadDescription");
 
@@ -331,7 +381,7 @@ CustomUnwindEntry WindowsBackend::lookupCustomFunction(Address address) {
     return {};
 }
 
-std::vector<WalkFrame> WindowsBackend::captureRawStack(CrashContext& ctx, const CONTEXT& initial, CaptureMode mode) {
+std::vector<WalkFrame> WindowsBackend::captureRawStack(CrashContext& ctx, const StackBounds& stackBounds, const CONTEXT& initial, CaptureMode mode) {
     std::vector<WalkFrame> frames;
 
     CONTEXT wcx = initial;
@@ -340,12 +390,12 @@ std::vector<WalkFrame> WindowsBackend::captureRawStack(CrashContext& ctx, const 
     // lookup cache
     UNWIND_HISTORY_TABLE history{};
 
-    ULONG_PTR stackLo, stackHi;
-    GetCurrentThreadStackLimits(&stackLo, &stackHi);
-
-    while (frames.size() < MAX_FRAMES) {
+    while (true) {
         auto pc = wcx.Rip;
-        if (pc == 0) break;
+        if (pc == 0) {
+            // end of stack
+            break;
+        }
 
         uintptr_t imageBase = 0;
         PRUNTIME_FUNCTION fn = nullptr;
@@ -364,24 +414,42 @@ std::vector<WalkFrame> WindowsBackend::captureRawStack(CrashContext& ctx, const 
             fn = RtlLookupFunctionEntry(pc, &imageBase, &history);
         }
 
-        frames.push_back({ pc, imageBase });
+        if (frames.size() < MAX_FRAMES) {
+            frames.push_back({ pc, imageBase });
+        } else {
+            // truncate
+            ctx.stackTruncation = StackTruncation::TooManyFrames;
+            break;
+        }
 
         auto oldRsp = wcx.Rsp;
         if (fn) {
-            if (!virtualUnwind(imageBase, pc, fn, &wcx)) break;
+            if (!virtualUnwind(imageBase, pc, fn, &wcx)) {
+                ctx.stackTruncation = StackTruncation::UnwindFailure;
+                break;
+            }
         } else {
             // leaf function or no unwind info is available
             // try a heuristic by hoping the address is at [rsp], otherwise fail
             auto sp = (uintptr_t*)(wcx.Rsp);
             auto nextPc = safeRead(sp);
-            if (!nextPc) break;
+            if (!nextPc) {
+                ctx.stackTruncation = StackTruncation::UnwindFailure;
+                break;
+            }
 
             wcx.Rip = *nextPc;
             wcx.Rsp += sizeof(uintptr_t);
         }
 
-        // sanity check?
-        if (wcx.Rip == 0 || wcx.Rsp <= oldRsp || wcx.Rsp >= stackHi) {
+        // sanity checks
+        if (wcx.Rsp <= oldRsp || wcx.Rsp > stackBounds.high.value) {
+            ctx.stackTruncation = StackTruncation::UnwindFailure;
+            break;
+        }
+
+        if (wcx.Rsp == stackBounds.high.value) {
+            // not sure if possible but treat as graceful exit
             break;
         }
     }
@@ -389,8 +457,8 @@ std::vector<WalkFrame> WindowsBackend::captureRawStack(CrashContext& ctx, const 
     return frames;
 }
 
-void WindowsBackend::captureStack(CrashContext& ctx, const CONTEXT& context, CaptureMode mode, uint8_t skipFrames) {
-    ctx.frames = asp::iter::from(this->captureRawStack(ctx, context, mode))
+void WindowsBackend::captureStack(CrashContext& ctx, const StackBounds& stackBounds, const CONTEXT& context, CaptureMode mode, uint8_t skipFrames) {
+    ctx.frames = asp::iter::from(this->captureRawStack(ctx, stackBounds, context, mode))
         .skip(skipFrames)
         .map([&](const WalkFrame& frame) {
             return this->buildStackFrame(ctx, frame);

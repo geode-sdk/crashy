@@ -171,4 +171,13 @@ struct CrashContext {
     std::string prettyAddress(Address address, bool alwaysShowAbsolute = false) const;
 };
 
+struct StackBounds {
+    Address low;
+    Address high;
+
+    operator bool() const {
+        return low && high;
+    }
+};
+
 }
