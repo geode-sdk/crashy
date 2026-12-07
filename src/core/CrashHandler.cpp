@@ -3,6 +3,7 @@
 #include <asp/sync/SpinLock.hpp>
 #include <util/debug.hpp>
 #include <util/thread.hpp>
+#include <crashy/builtin/DisasmProvider.hpp>
 #include "CrashHandlerImpl.hpp"
 
 namespace crashy {
@@ -11,10 +12,17 @@ static asp::SpinLock<CrashHandler*> g_handler;
 
 CrashHandler::CrashHandler(std::unique_ptr<Impl> impl) : m_impl(std::move(impl)) {}
 
+static void installDefaultProviders(CrashHandler& handler) {
+#ifdef CRASHY_DISASM
+    handler.addInfoProvider(new DisasmProvider());
+#endif
+}
+
 static auto createBackend(auto self, HandlerPreset preset) {
     auto backend = createPlatformBackend();
     backend->setup();
     if (preset == HandlerPreset::Default) {
+        installDefaultProviders(*self);
         backend->installDefaultProviders(*self);
     }
     return backend;

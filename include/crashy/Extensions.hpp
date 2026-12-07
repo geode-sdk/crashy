@@ -20,7 +20,7 @@ public:
     virtual ~Symbolizer() = default;
 
     /// Called once for every stack frame. If you return true, other symbolizers in the chain won't be called.
-    virtual bool symbolize(CrashContext& ctx, StackFrame& frame) noexcept = 0;
+    virtual bool symbolize(CrashContext& ctx, StackFrame& frame) = 0;
 
     /// Overrides the priority of this symbolizer, negative numbers called before positive numbers.
     virtual int priority() const noexcept {
@@ -40,7 +40,7 @@ public:
     ///
     /// Additionally, you can modify other fields in `ExceptionInfo`, but it's not recommended to change them.
     /// `info` is a shortcut and points to `ctx.exception`.
-    virtual bool classify(CrashContext& ctx, ExceptionInfo& info) noexcept = 0;
+    virtual bool classify(CrashContext& ctx, ExceptionInfo& info) = 0;
 
     /// Overrides the priority of this classifier, negative numbers called before positive numbers.
     virtual int priority() const noexcept {
@@ -55,7 +55,7 @@ class PreCaptureHook {
 public:
     virtual ~PreCaptureHook() = default;
 
-    virtual bool process(const CrashContext& context) noexcept = 0;
+    virtual bool process(const CrashContext& context) = 0;
 
     /// Overrides the priority of this hook, negative numbers called before positive numbers.
     virtual int priority() const noexcept {
@@ -69,7 +69,7 @@ public:
     virtual ~ImageClassifier() = default;
 
     /// Note: this must not modify the image's base address or size, that will break the crash report.
-    virtual void classify(CrashContext& ctx, Image& image) noexcept = 0;
+    virtual void classify(CrashContext& ctx, Image& image) = 0;
 
     /// Overrides the priority of this classifier, negative numbers called before positive numbers.
     virtual int priority() const noexcept {
@@ -82,7 +82,7 @@ class InfoProvider {
 public:
     virtual ~InfoProvider() = default;
 
-    virtual void provide(CrashContext& ctx, ReportBuilder& report) noexcept = 0;
+    virtual void provide(CrashContext& ctx, ReportBuilder& report) = 0;
 
     virtual int priority() const noexcept {
         return 0;
@@ -95,7 +95,7 @@ public:
     virtual ~Sink() = default;
 
     /// Receives the prepared report, which can be converted to string or manually processed.
-    virtual void process(CrashReport& report) noexcept = 0;
+    virtual void process(CrashReport& report) = 0;
 
     virtual int priority() const noexcept {
         return 0;

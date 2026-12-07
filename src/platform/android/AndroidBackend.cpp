@@ -41,13 +41,14 @@ static std::string nameForMap(const std::shared_ptr<Memory>& memory, MapInfo& ma
 }
 
 void AndroidBackend::captureImages(CrashContext& ctx) {
-    ctx.images.reserve(256); // on my device it was around 200, with mods it can be much higher
+    std::vector<Image> images;
+    images.reserve(256); // on my device it was around 200, with mods it can be much higher
 
     Image current{};
     std::string currentName;
     auto commit = [&] {
         if (current.base) {
-            ctx.images.push_back(std::move(current));
+            images.push_back(std::move(current));
             current = Image{};
             currentName.clear();
         }
@@ -96,7 +97,7 @@ void AndroidBackend::captureImages(CrashContext& ctx) {
     }
 
     commit();
-    ctx.sortImages();
+    ctx.setImages(std::move(images));
 }
 
 void AndroidBackend::captureStack(CrashContext& ctx, const RawCrash& raw, CaptureMode mode, uint8_t skipFrames) {

@@ -121,7 +121,7 @@ static bool classifySynthesizedException(CrashContext& ctx, WindowsExceptionData
     return false;
 }
 
-bool WindowsExceptionClassifier::classify(CrashContext& ctx, ExceptionInfo& info) noexcept {
+bool WindowsExceptionClassifier::classify(CrashContext& ctx, ExceptionInfo& info) {
     auto data = static_cast<WindowsExceptionData*>(ctx.exception.nativeData);
     CRASHY_ASSERT(data);
 

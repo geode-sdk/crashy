@@ -16,7 +16,7 @@ static AndroidBackend* backend(CrashHandler::Impl* impl) {
     return static_cast<AndroidBackend*>(impl->m_backend.get());
 }
 
-bool AndroidAbortClassifier::classify(CrashContext& ctx, ExceptionInfo& info) noexcept {
+bool AndroidAbortClassifier::classify(CrashContext& ctx, ExceptionInfo& info) {
     if (info.kind != ExceptionKind::Abort) return false;
 
     auto maps = backend(CrashHandler::Impl::get())->maps();

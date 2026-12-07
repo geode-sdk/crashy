@@ -111,3 +111,10 @@ struct fmt::formatter<crashy::Address> {
         return m_underlying.format(address.value, ctx);
     }
 };
+
+template <>
+struct std::hash<crashy::Address> {
+    size_t operator()(crashy::Address address) const noexcept {
+        return std::hash<uintptr_t>{}(address.value);
+    }
+};

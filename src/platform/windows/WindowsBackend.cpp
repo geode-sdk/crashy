@@ -1,6 +1,7 @@
 #include "WindowsBackend.hpp"
 #include <crashy/builtin/windows/WindowsExceptionClassifier.hpp>
 #include <crashy/util/Platform.hpp>
+#include <crashy/util/Memory.hpp>
 #include "builtin/DbgHelpSymbolizer.hpp"
 #include <core/CrashHandlerImpl.hpp>
 #include <util/debug.hpp>
@@ -177,6 +178,13 @@ static BOOL WINAPI ctrlHandler(DWORD type) {
     }
 
     return FALSE;
+}
+
+WindowsBackend* WindowsBackend::get() {
+    auto handler = CrashHandler::Impl::get();
+    if (!handler) return nullptr;
+
+    return static_cast<WindowsBackend*>(handler->m_backend.get());
 }
 
 void WindowsBackend::setup() {
@@ -380,11 +388,6 @@ void WindowsBackend::captureImages(CrashContext& ctx) {
     ctx.setImages(std::move(images));
 }
 
-struct CustomUnwindEntry {
-    PRUNTIME_FUNCTION fn = nullptr;
-    uintptr_t imageBase = 0;
-};
-
 static bool virtualUnwind(uintptr_t imageBase, uintptr_t controlPc, PRUNTIME_FUNCTION fn, CONTEXT* ctx) {
     __try {
         void* handlerData = nullptr;
@@ -407,16 +410,7 @@ static bool virtualUnwind(uintptr_t imageBase, uintptr_t controlPc, PRUNTIME_FUN
     }
 }
 
-template <typename T> requires std::is_trivially_copyable_v<T>
-static std::optional<T> safeRead(const T* ptr) {
-    __try {
-        return *(const volatile T*)ptr;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return std::nullopt;
-    }
-}
-
-CustomUnwindEntry WindowsBackend::lookupCustomFunction(Address address) {
+UnwindFunctionStart WindowsBackend::lookupCustomFunction(Address address) {
     for (auto hook : m_unwindHooks) {
         auto fn = (PRUNTIME_FUNCTION)hook->entry(address);
         if (fn) {
@@ -425,6 +419,21 @@ CustomUnwindEntry WindowsBackend::lookupCustomFunction(Address address) {
     }
 
     return {};
+}
+
+UnwindFunctionStart WindowsBackend::lookupFunction(Address pc, UNWIND_HISTORY_TABLE& history, bool checkCustomTables) {
+    // Check custom tables
+    if (checkCustomTables) {
+        auto custom = this->lookupCustomFunction(pc);
+        if (custom.fn) {
+            return custom;
+        }
+    }
+
+    // fallback to pdata
+    DWORD64 imageBase = 0;
+    auto fn = RtlLookupFunctionEntry(pc, &imageBase, &history);
+    return { fn, imageBase };
 }
 
 std::vector<WalkFrame> WindowsBackend::captureRawStack(CrashContext& ctx, const StackBounds& stackBounds, const CONTEXT& initial, CaptureMode mode) {
@@ -443,22 +452,7 @@ std::vector<WalkFrame> WindowsBackend::captureRawStack(CrashContext& ctx, const 
             break;
         }
 
-        uintptr_t imageBase = 0;
-        PRUNTIME_FUNCTION fn = nullptr;
-
-        // Check custom tables
-        CustomUnwindEntry custom{};
-        if (mode == CaptureMode::Full) {
-            custom = this->lookupCustomFunction(pc);
-        }
-
-        if (custom.fn) {
-            fn = custom.fn;
-            imageBase = custom.imageBase;
-        } else {
-            // fallback to pdata
-            fn = RtlLookupFunctionEntry(pc, &imageBase, &history);
-        }
+        auto [fn, imageBase] = this->lookupFunction(pc, history, mode == CaptureMode::Full);
 
         if (frames.size() < MAX_FRAMES) {
             frames.push_back({ pc, imageBase });

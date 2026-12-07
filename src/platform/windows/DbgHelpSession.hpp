@@ -1,6 +1,6 @@
 #pragma once
 #include <crashy/util/Address.hpp>
-#include <Geode/Result.hpp>
+#include <crashy/Error.hpp>
 #include <asp/fs/Path.hpp>
 #include <asp/sync/Mutex.hpp>
 #include <atomic>
@@ -26,7 +26,7 @@ public:
     DbgHelpSession& operator=(const DbgHelpSession&) = delete;
 
     /// Eagerly initializes the dbghelp session, returning Ok() if already initialized.
-    geode::Result<> init();
+    Result<> init();
 
     /// Adds a symbol path, has no effect if already initialized
     void addSymbolPath(asp::fs::Path path);
@@ -44,11 +44,11 @@ private:
 
     std::atomic<State> m_state{State::Idle};
     std::counting_semaphore<> m_semaphore{0};
-    std::optional<std::string> m_error;
+    std::optional<Error> m_error;
     HANDLE m_process;
     asp::Mutex<std::vector<asp::fs::Path>> m_symbolPaths;
 
-    geode::Result<> doInit();
+    Result<> doInit();
 };
 
 }

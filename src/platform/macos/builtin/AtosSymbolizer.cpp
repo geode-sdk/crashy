@@ -179,7 +179,7 @@ void AtosSymbolizer::initialize(CrashContext& ctx) {
         .collect();
 }
 
-bool AtosSymbolizer::symbolize(CrashContext& ctx, StackFrame& frame) noexcept {
+bool AtosSymbolizer::symbolize(CrashContext& ctx, StackFrame& frame) {
     if (!m_impl->m_initialized) {
         try {
             this->initialize(ctx);

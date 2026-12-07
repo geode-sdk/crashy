@@ -1,3 +1,4 @@
+#include <crashy/util/Function.hpp>
 #include <util/debug.hpp>
 #include <cxxabi.h>
 #include <unistd.h>
@@ -42,6 +43,11 @@ std::string demangleFunction(const char* mangledName) {
 
 std::string demangleClass(const char* mangledName) {
     return demangleInner(mangledName, true);
+}
+
+// Currently unsupported
+std::optional<Address> findFunctionStart(Address instruction) {
+    return std::nullopt;
 }
 
 }

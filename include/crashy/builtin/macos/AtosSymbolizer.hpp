@@ -8,7 +8,7 @@ public:
     AtosSymbolizer();
     ~AtosSymbolizer();
 
-    bool symbolize(CrashContext& ctx, StackFrame& frame) noexcept override;
+    bool symbolize(CrashContext& ctx, StackFrame& frame) override;
     int priority() const noexcept override;
 
 private:

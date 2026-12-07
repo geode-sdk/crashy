@@ -10,7 +10,7 @@ namespace crashy {
 FileSink::FileSink(Path directory, FileSinkOptions options)
     : m_directory(std::move(directory)), m_options(std::move(options)) {}
 
-void FileSink::process(CrashReport& report) noexcept {
+void FileSink::process(CrashReport& report) {
     crashy::debugCheck(asp::fs::createDirAll(m_directory));
 
     auto now = asp::SystemTime::now();

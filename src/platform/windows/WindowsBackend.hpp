@@ -9,7 +9,10 @@ namespace crashy {
 
 static constexpr uint32_t CPP_EXCEPTION_NUMBER = 0xe06d7363;
 
-struct CustomUnwindEntry;
+struct UnwindFunctionStart {
+    PRUNTIME_FUNCTION fn = nullptr;
+    Address imageBase;
+};
 
 struct WalkFrame {
     Address pc;
@@ -32,6 +35,8 @@ struct WindowsExceptionData {
 
 class WindowsBackend final : public PlatformBackend {
 public:
+    static WindowsBackend* get();
+
     void setup() override;
     void installDefaultProviders(CrashHandler& handler) override;
 
@@ -46,6 +51,11 @@ public:
     void addUnwindHook(WindowsUnwindHook* hook);
 
     void report(RawCrash& crash);
+    UnwindFunctionStart lookupFunction(
+        Address pc,
+        UNWIND_HISTORY_TABLE& history,
+        bool checkCustomTables = true
+    );
 
 private:
     WindowsSemaphore m_semaphore;
@@ -61,7 +71,7 @@ private:
     void captureStack(CrashContext& ctx, const StackBounds& stackBounds, const CONTEXT& context, CaptureMode mode, uint8_t skipFrames);
     StackFrame buildStackFrame(CrashContext& ctx, const WalkFrame& frame);
     std::vector<WalkFrame> captureRawStack(CrashContext& ctx, const StackBounds& stackBounds, const CONTEXT& context, CaptureMode mode);
-    CustomUnwindEntry lookupCustomFunction(Address address);
+    UnwindFunctionStart lookupCustomFunction(Address address);
 
     void handlerThread();
 };

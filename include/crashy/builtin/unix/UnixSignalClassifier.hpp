@@ -6,7 +6,7 @@ namespace crashy {
 /// An exception classifier for unix signals
 class UnixSignalClassifier : public ExceptionClassifier {
 public:
-    bool classify(CrashContext& ctx, ExceptionInfo& info) noexcept override;
+    bool classify(CrashContext& ctx, ExceptionInfo& info) override;
     int priority() const noexcept override;
 };
 

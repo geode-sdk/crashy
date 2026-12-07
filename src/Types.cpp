@@ -18,6 +18,14 @@ bool Image::contains(Address address) const {
     return address - base < size;
 }
 
+Address Image::relative(Address address) const {
+    if (this->contains(address)) {
+        return address - base;
+    }
+
+    return address;
+}
+
 ptrdiff_t StackFrame::imageOffset() const {
     if (image) {
         CRASHY_DEBUG_ASSERT(this->address >= image->base);

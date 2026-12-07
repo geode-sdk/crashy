@@ -5,9 +5,15 @@
 namespace crashy {
 
 enum class ErrorKind : uint16_t {
+    Other,
     Unimplemented,
     Unsupported,
-    Other,
+    OutOfMemory,
+    PermissionDenied,
+    InvalidInput,
+
+    /// The symbol path for SymInitialize is too long as a result of too many search paths being added
+    SymbolPathTooLong,
 };
 
 std::string_view errorKindName(ErrorKind kind);
@@ -22,9 +28,17 @@ public:
     Error(Error&&) noexcept = default;
     Error& operator=(Error&&) noexcept = default;
 
+    static Error fromLastOsError(std::string context = "");
+    static Error fromOsError(int64_t code, std::string context = "");
+
     template <typename... Args>
     static Error format(ErrorKind kind, fmt::format_string<Args...> fmt, Args&&... args) {
         return Error(kind, fmt::format(fmt, std::forward<Args>(args)...));
+    }
+
+    template <typename... Args>
+    static Error other(fmt::format_string<Args...> fmt, Args&&... args) {
+        return Error(ErrorKind::Other, fmt::format(fmt, std::forward<Args>(args)...));
     }
 
     ErrorKind kind() const {
@@ -51,6 +65,9 @@ public:
 private:
     ErrorKind m_kind;
     std::string m_message;
+
+    static ErrorKind osErrorToKind(int64_t error);
+    static std::string osErrorMessage(int64_t error);
 };
 
 inline std::string format_as(const Error& err) {

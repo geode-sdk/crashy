@@ -4,7 +4,7 @@
 
 namespace crashy {
 
-bool DlAddrSymbolizer::symbolize(CrashContext& ctx, StackFrame& frame) noexcept {
+bool DlAddrSymbolizer::symbolize(CrashContext& ctx, StackFrame& frame) {
     if (!frame.symbol.empty()) {
         // already set
         return false;

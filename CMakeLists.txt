@@ -7,6 +7,7 @@ project(crashy VERSION 1.0.0)
 
 option(CRASHY_DEBUG "Enable debug mode for crashy" OFF)
 option(CRASHY_BUILD_EXAMPLES "Build examples for crashy" OFF)
+option(CRASHY_BUILD_DISASM "Build disassembler" OFF)
 option(CRASHY_AS_INTERFACE "" OFF)
 option(CRASHY_BUILD_IMPL "" ON)
 
@@ -19,42 +20,9 @@ file(GLOB BASE_SOURCES CONFIGURE_DEPENDS
     "src/Types.cpp"
 )
 
-# create list for platform definitions
-# ---------------------
-set(PLATFORM_DEFINITIONS "")
-set(LINK_LIBS "")
-set(LINK_LIBS_IMPL "")
-
-if (ANDROID)
-    file(GLOB_RECURSE OS_SOURCES CONFIGURE_DEPENDS "src/platform/android/*.cpp" "src/platform/linux/*.cpp" "src/platform/unix/*.cpp")
-    list(APPEND PLATFORM_DEFINITIONS "CRASHY_IS_ANDROID")
-    list(APPEND PLATFORM_DEFINITIONS "CRASHY_IS_LINUX")
-    list(APPEND PLATFORM_DEFINITIONS "CRASHY_IS_UNIX")
-elseif(IOS OR "${CMAKE_SYSTEM_NAME}" STREQUAL "iOS")
-    file(GLOB_RECURSE OS_SOURCES CONFIGURE_DEPENDS "src/platform/ios/*.cpp" "src/platform/apple/*.cpp" "src/platform/unix/*.cpp")
-    list(APPEND PLATFORM_DEFINITIONS "CRASHY_IS_IOS")
-    list(APPEND PLATFORM_DEFINITIONS "CRASHY_IS_APPLE")
-    list(APPEND PLATFORM_DEFINITIONS "CRASHY_IS_UNIX")
-elseif (APPLE)
-    file(GLOB_RECURSE OS_SOURCES CONFIGURE_DEPENDS "src/platform/macos/*.cpp" "src/platform/apple/*.cpp" "src/platform/unix/*.cpp")
-    list(APPEND PLATFORM_DEFINITIONS "CRASHY_IS_MACOS")
-    list(APPEND PLATFORM_DEFINITIONS "CRASHY_IS_APPLE")
-    list(APPEND PLATFORM_DEFINITIONS "CRASHY_IS_UNIX")
-elseif (WIN32)
-    file(GLOB_RECURSE OS_SOURCES CONFIGURE_DEPENDS "src/platform/windows/*.cpp")
-    list(APPEND PLATFORM_DEFINITIONS "CRASHY_IS_WINDOWS")
-    list(APPEND PLATFORM_DEFINITIONS "NOMINMAX=1")
-    list(APPEND LINK_LIBS_IMPL "dbghelp")
-elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    file(GLOB_RECURSE OS_SOURCES CONFIGURE_DEPENDS "src/platform/linux/*.cpp" "src/platform/unix/*.cpp")
-    list(APPEND PLATFORM_DEFINITIONS "CRASHY_IS_LINUX")
-    list(APPEND PLATFORM_DEFINITIONS "CRASHY_IS_UNIX")
-else()
-    message(FATAL_ERROR "Unsupported operating system")
-endif()
-
+include(cmake/Platform.cmake)
 set(CRASHY_SOURCES ${BASE_SOURCES} ${OS_SOURCES})
-# ---------------------
+
 
 # determine if we are building the entire library
 if (CRASHY_AS_INTERFACE)
@@ -66,6 +34,7 @@ if (CRASHY_AS_INTERFACE)
 else()
     set(_build_impl ON)
 endif()
+
 
 # include dependencies
 # ---------------------
@@ -84,8 +53,22 @@ list(APPEND LINK_LIBS asp)
 # ---------------------
 if (_build_impl)
     if (ANDROID)
-        CPMAddPackage("gh:geode-sdk/libunwindstack#876b46d")
+        CPMAddPackage("gh:geode-sdk/libunwindstack#3cd322a5")
         list(APPEND LINK_LIBS_IMPL unwindstack log)
+    endif()
+
+    if (CRASHY_BUILD_DISASM)
+        if (IS_MAYBE_X64)
+            CPMAddPackage("gh:zyantific/zydis@4.1.1")
+            list(APPEND LINK_LIBS_IMPL Zydis)
+            list(APPEND PLATFORM_DEFINITIONS "CRASHY_DISASM")
+        endif()
+        if (IS_MAYBE_ARM64)
+            CPMAddPackage("gh:aengelke/disarm#8770f6d")
+            list(APPEND LINK_LIBS_IMPL disarm64)
+            list(APPEND PLATFORM_DEFINITIONS "CRASHY_DISASM")
+        endif()
+        # arm32 not supported
     endif()
 endif()
 # ---------------------

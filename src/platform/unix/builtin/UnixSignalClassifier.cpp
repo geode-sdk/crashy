@@ -1,11 +1,69 @@
 #include <crashy/builtin/unix/UnixSignalClassifier.hpp>
 #include <crashy/util/Demangle.hpp>
+#include <crashy/util/Platform.hpp>
+#include <crashy/util/Memory.hpp>
 #include <platform/unix/UnixBackend.hpp>
 #include <util/debug.hpp>
 
 namespace crashy {
 
-bool UnixSignalClassifier::classify(CrashContext& ctx, ExceptionInfo& info) noexcept {
+static std::string describeBytes(std::span<const uint8_t> bytes, size_t indexOfInstruction) {
+    std::string out;
+#if defined(CRASHY_ARCH_ARM64) || defined(CRASHY_ARCH_ARM)
+    // Instructions are fixed size, we can highlight entire instruction that was decoded
+    size_t instEnd = std::min(bytes.size(), indexOfInstruction + 4);
+    for (size_t i = 0; i < bytes.size(); i++) {
+        if (i == indexOfInstruction) {
+            out += '[';
+        }
+        out += fmt::format("{:02x}", bytes[i]);
+        if (i == instEnd - 1) {
+            out += ']';
+        }
+        if (i != bytes.size() - 1) {
+            out += ' ';
+        }
+    }
+#else
+    // Instructions are variable size, so we just highlight position of RIP with a pipe before the byte
+    for (size_t i = 0; i < bytes.size(); i++) {
+        if (i == indexOfInstruction) {
+            out += "| ";
+        }
+        out += fmt::format("{:02x}", bytes[i]);
+        if (i != bytes.size() - 1) {
+            out += ' ';
+        }
+    }
+#endif
+    return out;
+}
+
+static std::string tryDecodeIllegalInstruction(Address address) {
+    uint8_t buf[64];
+
+    // read a couple instructions before & after the target
+    size_t bytesBefore = 12;
+    size_t bytesAfter = 16;
+
+    while (bytesBefore > 0 && bytesAfter > 0) {
+        Address readStart = address - bytesBefore;
+        size_t readSize = bytesBefore + bytesAfter;
+
+        if (!safeRead(readStart, buf, readSize)) {
+            // failed to read, decrease window and try again
+            bytesBefore -= 2;
+            bytesAfter -= 2;
+            continue;
+        }
+
+        return describeBytes({ buf, readSize }, bytesBefore);
+    }
+
+    return "";
+}
+
+bool UnixSignalClassifier::classify(CrashContext& ctx, ExceptionInfo& info) {
     auto data = static_cast<UnixExceptionData*>(ctx.exception.nativeData);
     CRASHY_ASSERT(data);
 
@@ -51,7 +109,10 @@ bool UnixSignalClassifier::classify(CrashContext& ctx, ExceptionInfo& info) noex
             }
 
             ctx.exceptionDescription = fmt::format("Illegal instruction at {} ({})", info.instructionAddress, subreason);
-            // TODO: tryWriteIllegalInstruction, parse bytes
+            auto desc = tryDecodeIllegalInstruction(info.instructionAddress);
+            if (!desc.empty()) {
+                ctx.exceptionDescription += fmt::format(". Instruction bytes:\n{}", desc);
+            }
         } break;
 
         case SIGFPE: {

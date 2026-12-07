@@ -6,7 +6,7 @@ DbgHelpSymbolizer::DbgHelpSymbolizer(std::shared_ptr<DbgHelpSession> dbgHelp) : 
 
 DbgHelpSymbolizer::~DbgHelpSymbolizer() {}
 
-bool DbgHelpSymbolizer::symbolize(CrashContext& ctx, StackFrame& frame) noexcept {
+bool DbgHelpSymbolizer::symbolize(CrashContext& ctx, StackFrame& frame) {
     auto symbol = m_dbgHelp->lookup(frame.address);
     if (!symbol) {
         return false;

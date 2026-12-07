@@ -7,7 +7,7 @@ namespace crashy {
 /// This only works for functions that have an exported symbol in the binary
 class DlAddrSymbolizer : public Symbolizer {
 public:
-    bool symbolize(CrashContext& ctx, StackFrame& frame) noexcept override;
+    bool symbolize(CrashContext& ctx, StackFrame& frame) override;
     int priority() const noexcept override;
 };
 

@@ -64,6 +64,9 @@ struct Image {
 
     /// Checks if the image contains the given absolute memory address
     bool contains(Address address) const;
+
+    /// Converts an Address to a relative offset from the base. If not contained, returns the absolute address.
+    Address relative(Address address) const;
 };
 
 struct StackFrameDebug {

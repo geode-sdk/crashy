@@ -2,7 +2,6 @@
 #include <fmt/format.h>
 #include <DbgHelp.h>
 
-using namespace geode;
 using enum std::memory_order;
 
 namespace crashy {
@@ -58,12 +57,12 @@ Result<> DbgHelpSession::doInit() {
 
     SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES);
     if (!SymInitialize(m_process, nullptr, true)) {
-        return Err(fmt::format("SymInitialize failed: {}", GetLastError()));
+        return Err(Error::fromLastOsError("SymInitialize failed"));
     }
 
-    auto fail = [&](std::string msg) {
+    auto fail = [&](Error e) {
         SymCleanup(m_process);
-        return Err(std::move(msg));
+        return Err(std::move(e));
     };
 
     // static to avoid exhausting stack
@@ -80,7 +79,7 @@ Result<> DbgHelpSession::doInit() {
         for (auto& p : *paths) {
             auto native = p.native();
             if (pos + native.size() + 1 >= BUF_SIZE) {
-                return fail("Symbol path too long");
+                return fail(ErrorKind::SymbolPathTooLong);
             }
 
             std::copy(native.begin(), native.end(), buf + pos);

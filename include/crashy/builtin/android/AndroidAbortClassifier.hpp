@@ -6,7 +6,7 @@ namespace crashy {
 /// An exception classifier that reads the '[anon:abort message]' map to get the abort message
 class AndroidAbortClassifier : public ExceptionClassifier {
 public:
-    bool classify(CrashContext& ctx, ExceptionInfo& info) noexcept override;
+    bool classify(CrashContext& ctx, ExceptionInfo& info) override;
     int priority() const noexcept override;
 };
 
