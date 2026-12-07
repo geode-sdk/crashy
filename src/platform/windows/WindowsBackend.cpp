@@ -15,8 +15,8 @@
 
 namespace crashy {
 
-// 128 kb stack, should be plenty
-static constexpr size_t ALT_STACK_SIZE = 128 * 1024;
+// 32 kb stack, should be plenty since we do little work in the exception func
+static constexpr size_t ALT_STACK_SIZE = 32 * 1024;
 static constexpr size_t MAX_FRAMES = 256;
 
 // scary

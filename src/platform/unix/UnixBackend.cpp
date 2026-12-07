@@ -10,8 +10,9 @@
 
 namespace crashy {
 
-// 64 kb stack, should be plenty
-static constexpr size_t ALT_STACK_SIZE = 64 * 1024;
+// 128 kb stack, should be plenty
+// this is mmaped so actual ram usage is very little, better to allocate too much than too little
+static constexpr size_t ALT_STACK_SIZE = 128 * 1024;
 
 // scary
 static UnixBackend* g_backend;
