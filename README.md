@@ -147,5 +147,4 @@ crashy utilizes the following technologies for crash handling:
 * Minimal mode should still write to some sink (file sink?) so report isnt lost? Or allow user sinks but that's riskier
 * last-crashed marker, but maybe should be done geode side
 * export macros
-* Sigill instruction bytes parsing
 * automated testing?
