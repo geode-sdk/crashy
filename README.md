@@ -68,6 +68,78 @@ Faulty Module: /tmp/crashy_custom_sink
 
 For more examples, see [examples](./examples)
 
+## Stack overflows
+
+Unlike all other exceptions, stack overflows require careful handling. On some platforms like Windows they work out of the box (**but this is not guaranteed!**), on others they may simply raise an uncatchable segmentation fault and kill the program.
+
+To properly handle stack overflows, you must call `CrashHandler::enableStackOverflowGuard`. This will allocate memory for an alternate stack and allow safely catching stack overflows **for this, and only this thread**. This means you must call this function at the start of every thread that may overflow its stack, otherwise it may not be caught.
+
+```cpp
+#include <crashy/crashy.hpp>
+
+int main() {
+    auto h = crashy::CrashHandler::create();
+    h->install().unwrap();
+
+    // The function returns a result (mmap can fail), but realistically it always succeeds so we just unwrap it
+    auto guard = h->enableStackOverflowGuard().unwrap();
+
+    // From here onwards, any stack overflows happening on main thread
+    // should be caught safely, until the guard is destroyed.
+    functionThatRecurses();
+
+    // If you don't want to store the guard variable, you can leak it.
+    // This is only recommended if you know that your thread will live for the entire duration of the program.
+    // Otherwise, it may cause a memory leak
+    guard.leak();
+}
+```
+
+For multi-threaded programs:
+```cpp
+void myThread() {
+    // This is a new thread, so the guard has to be enabled individually here
+    auto _guard = crashy::CrashHandler::get()->enableStackOverflowGuard();
+
+    // Now, stack overflows will once again be catchable
+    functionThatRecurses();
+}
+
+int main() {
+    // ...
+    std::thread(&myThread).detach();
+}
+```
+
+## Platform notes
+
+crashy utilizes the following technologies for crash handling:
+
+### Windows
+* `SetUnhandledExceptionFilter` for general exceptions, `_set_invalid_parameter_handler`, `_set_purecall_handler`, `signal(SIGABRT, ...)`, `SetConsoleCtrlHandler` for aborts
+* `AddVectoredExceptionHandler` and `SetThreadStackGuarantee` for stack overflows
+* `RtlVirtualUnwind` for stack unwinding
+* `CreateToolhelp32Snapshot` for loaded module list
+* DbgHelp for symbolication
+
+### Unix-like platforms (everything besides Windows)
+* `sigaction` for all signals
+* `mmap` and `sigaltstack` for stack overflows
+* `_Unwind_Backtrace` for stack unwinding
+* `dladdr` for symbolication
+
+### Linux
+* `dl_iterate_phdr` for loaded module list
+
+### Android
+* [libunwindstack](https://github.com/geode-sdk/libunwindstack) for stack unwinding, symbolication and loaded module list
+
+### Apple
+* `task_info(TASK_DYLD_INFO)` for loaded module list
+
+### macOS
+* `atos` for symbolication
+
 ## TODO
 
 * lots and lots of testing (general, stack overflows)
