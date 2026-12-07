@@ -1,4 +1,5 @@
 #include "DbgHelpSession.hpp"
+#include <crashy/util/Memory.hpp>
 #include <fmt/format.h>
 #include <DbgHelp.h>
 
@@ -157,12 +158,19 @@ std::optional<DbgHelpSymbol> DbgHelpSession::lookup(Address address) {
         }
 
         auto runtimeFunction = static_cast<PRUNTIME_FUNCTION>(entry);
-        auto unwindInfo = reinterpret_cast<PUNWIND_INFO>(moduleBase + runtimeFunction->UnwindInfoAddress);
+        auto unwindInfo = safeRead(reinterpret_cast<PUNWIND_INFO>(moduleBase + runtimeFunction->UnwindInfoAddress));
+        if (!unwindInfo) {
+            // shouldn't happen but if the runtime function has bad values this might be invalid
+            return std::nullopt;
+        }
 
         // This is a chain of unwind info structures, so we traverse back to the first one
         while (unwindInfo->Flags & UNW_FLAG_CHAININFO) {
             runtimeFunction = (PRUNTIME_FUNCTION)&(unwindInfo->UnwindCode[( unwindInfo->CountOfCodes + 1 ) & ~1]);
-            unwindInfo = reinterpret_cast<PUNWIND_INFO>(moduleBase + runtimeFunction->UnwindInfoAddress);
+            unwindInfo = safeRead(reinterpret_cast<PUNWIND_INFO>(moduleBase + runtimeFunction->UnwindInfoAddress));
+            if (!unwindInfo) {
+                return std::nullopt;
+            }
         }
 
         if (moduleBase + runtimeFunction->BeginAddress != si->Address) {

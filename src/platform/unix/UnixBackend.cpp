@@ -151,7 +151,7 @@ Result<> UnixBackend::install() {
         }).detach();
     }
 
-    struct sigaction action;
+    struct sigaction action{};
     action.sa_sigaction = +[](int signal, siginfo_t* signalInfo, void* vcontext) {
         g_backend->signalHandler(signal, signalInfo, (ucontext_t*)vcontext);
     };

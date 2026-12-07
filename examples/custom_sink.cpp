@@ -8,6 +8,8 @@ struct MySink : crashy::Sink {
 
         // Or use `toString()` to get a string representation in the default format
         fmt::println("Crash report:\n{}", report.toString());
+
+        fflush(stdout);
     }
 };
 

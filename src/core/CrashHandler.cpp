@@ -75,9 +75,6 @@ CrashHandler::Impl::Impl() {
 
 bool CrashHandler::Impl::shouldCatch(RawCrash& raw) {
     auto config = this->config();
-    if (!config->shouldCatch(raw.kind)) {
-        return false;
-    }
 
     // Crashy does not allow concurrent crashes, so if a crash is already being handled, just freeze this thread forever
     auto currentThread = getThreadId();
@@ -85,6 +82,11 @@ bool CrashHandler::Impl::shouldCatch(RawCrash& raw) {
     bool firstCrash = concurrency->state == HandlerState::Idle;
 
     if (firstCrash) {
+        // if this is the first crash, it may be ignored if disabled. secondary crash is never ignored
+        if (!config->shouldCatch(raw.kind)) {
+            return false;
+        }
+
         CRASHY_ASSERT(concurrency->handlingThread == 0);
         concurrency->state = HandlerState::Handling;
         raw.reentrancy = 1;
@@ -113,7 +115,7 @@ bool CrashHandler::Impl::shouldCatch(RawCrash& raw) {
     }
 }
 
-void CrashHandler::Impl::onCrash(const RawCrash& raw, const RawCrash* initial) noexcept {
+void CrashHandler::Impl::onCrash(const RawCrash& raw, const RawCrash* initial) {
     bool minimal;
     {
         auto concurrency = m_concurrency.lock();
@@ -272,13 +274,8 @@ void CrashHandler::Impl::process(CrashContext& ctx, bool minimal, const RawCrash
         }
     }
 
-    bool degradedStack = ctx.stackTruncation != StackTruncation::None && ctx.stackTruncation != StackTruncation::TooManyFrames;
-    bool processingErrors = !ctx.processingErrors.empty();
-    bool degraded = degradedStack || processingErrors;
-
     ReportBuilder builder{ctx};
     builder.setMinimal(minimal);
-    builder.setDegraded(degraded);
 
     // set default prelude, which can be overriden by a provider
     builder.setPrelude(buildDefaultPrelude(ctx));
@@ -288,10 +285,6 @@ void CrashHandler::Impl::process(CrashContext& ctx, bool minimal, const RawCrash
     builder.addSection(SectionOrder::Stack, "Stack trace", buildStackSection(ctx));
     builder.addSection(SectionOrder::Registers, "Register states", buildRegSection(ctx));
 
-    if (processingErrors) {
-        builder.addSection(SectionOrder::CaptureErrors, "Errors during handling", buildCaptureErrorsSection(ctx));
-    }
-
     if (minimal && initialCrash) {
         builder.addSection(SectionOrder::OriginalCrash, "Initial crash", buildInitialCrashSection(ctx, *initialCrash));
     }
@@ -300,10 +293,21 @@ void CrashHandler::Impl::process(CrashContext& ctx, bool minimal, const RawCrash
     builder.addSection(SectionOrder::Images, "Loaded Images", buildImageSection(ctx));
 #endif
 
+    // run custom providers
     if (!minimal) {
         for (auto i : config->m_infoProviders) {
             i->provide(ctx, builder);
         }
+    }
+
+    // add degraded flags and handling errors
+    bool degradedStack = ctx.stackTruncation != StackTruncation::None && ctx.stackTruncation != StackTruncation::TooManyFrames;
+    bool processingErrors = !ctx.processingErrors.empty();
+    bool degraded = degradedStack || processingErrors;
+    builder.setDegraded(degraded);
+
+    if (processingErrors) {
+        builder.addSection(SectionOrder::CaptureErrors, "Errors during handling", buildCaptureErrorsSection(ctx));
     }
 
     auto report = std::move(builder).build();

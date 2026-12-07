@@ -27,6 +27,7 @@ struct [[nodiscard("Store this till thread death or call `leak()`")]] AltStackGu
 class CrashHandler {
 public:
     class Impl;
+    ~CrashHandler() = delete;
 
     /// Creates the process-wide handler if it does not yet exist,
     /// Does not install OS handlers (`install()` does it for you)

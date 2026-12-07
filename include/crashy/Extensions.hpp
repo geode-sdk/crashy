@@ -55,7 +55,7 @@ class PreCaptureHook {
 public:
     virtual ~PreCaptureHook() = default;
 
-    virtual bool process(const CrashContext& context) = 0;
+    virtual void process(CrashContext& context) = 0;
 
     /// Overrides the priority of this hook, negative numbers called before positive numbers.
     virtual int priority() const noexcept {

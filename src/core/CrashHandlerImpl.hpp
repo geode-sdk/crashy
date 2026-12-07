@@ -42,7 +42,7 @@ public:
 
     /// Called when a crash happens. This is fully synchronous and thus should be called from the thread that handles the crash.
     /// Some platforms handle the crash on the same thread where it occurred, so it shall be called inline there.
-    void onCrash(const RawCrash& raw, const RawCrash* initial = nullptr) noexcept;
+    void onCrash(const RawCrash& raw, const RawCrash* initial = nullptr);
 
     void process(CrashContext& ctx, bool minimal, const RawCrash* initialCrash);
     void postProcess(CrashContext& ctx);

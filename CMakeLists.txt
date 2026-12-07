@@ -81,6 +81,7 @@ if (CRASHY_AS_INTERFACE)
     target_include_directories(crashy INTERFACE include)
     target_link_libraries(crashy INTERFACE ${LINK_LIBS})
 
+    # TODO: figure out if this is correct
     if (_build_impl)
         add_library(crashy_impl INTERFACE)
         target_include_directories(crashy_impl PRIVATE src)

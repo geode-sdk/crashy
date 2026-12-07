@@ -10,6 +10,7 @@ crashy offers the following features:
 * Catching of abort() or invalid parameter routines
 * Catching of handler crashes - if crashy has a bug or user-provided functions cause an exception, the handler doesn't die and instead tries to safely handle *that* crash.
 * Built-in symbolication using DbgHelp (Windows), libunwindstack (Android), atos (macOS), dladdr (all unix)
+* Built-in dissassembly of the crash site on x64 and ARM64 (requires `CRASHY_BUILD_DISASM` option)
 
 ## Usage
 

@@ -364,6 +364,7 @@ void WindowsBackend::captureImages(CrashContext& ctx) {
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
     if (snap == INVALID_HANDLE_VALUE) {
         ctx.addProcessingError(fmt::format("Failed to create th32 snapshot: {}", GetLastError()));
+        ctx.setImages({});
         crashy::breakpointIfDebug();
         return;
     }

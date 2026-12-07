@@ -92,7 +92,18 @@ private:
         }
 
         char text[256];
-        ZydisFormatterFormatInstruction(&m_formatter, &inst, ops, inst.operand_count_visible, text, sizeof(text), pos, nullptr);
+        if (ZYAN_FAILED(ZydisFormatterFormatInstruction(
+            &m_formatter,
+            &inst,
+            ops,
+            inst.operand_count_visible,
+            text,
+            sizeof(text),
+            pos,
+            nullptr
+        ))) {
+            return std::nullopt;
+        }
 
         return Instruction {
             .address = pos,
@@ -136,6 +147,9 @@ private:
         return out;
     }
 
+    /// attempts to find a valid address, where there are exactly `nBefore` valid instructions between that address and `anchor`
+    /// this is a brute-force heuristic, and it especially may not work in short functions, but it is the best-effort
+    /// algorithm used when there's no info accessible about real function boundaries
     std::optional<Address> findStartHeuristic(Address anchor, size_t nBefore) {
         if (nBefore == 0) {
             return std::nullopt;

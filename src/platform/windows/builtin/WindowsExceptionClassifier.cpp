@@ -21,7 +21,7 @@ static void classifyCppException(CrashContext& ctx, WindowsExceptionData* data) 
     // handling code is partially taken from https://github.com/gnustep/libobjc2/blob/377a81d23778400b5306ee490451ed68b6e8db81/eh_win32_msvc.cc#L244
 
     auto params = data->parameters();
-    CRASHY_DEBUG_ASSERT(params.size() >= 3);
+    CRASHY_ASSERT(params.size() >= 3);
 
     // since you can throw virtually anything, we need to figure out if it's an std::exception* or not
     bool isStdException = false;
