@@ -6,6 +6,7 @@
 #include <vector>
 #include <asp/fs/Path.hpp>
 #include "util/Address.hpp"
+#include "util/OnceInit.hpp"
 
 namespace crashy {
 
@@ -77,7 +78,7 @@ struct StackFrame {
     Address address;
     /// Borrowed pointer to the image, this must not outlive the crash context.
     /// This can be null when an image cannot be determined for this frame.
-    Image* image = nullptr;
+    const Image* image = nullptr;
 
     /// Name of the function, if available
     std::string symbol;
@@ -152,9 +153,8 @@ struct CrashContext {
     std::string threadName;
     asp::SystemTime crashTime;
 
-    /// Invariant: the images must be sorted by ascending address.
-    /// `sortImages` is provided as a helper for this.
-    std::vector<Image> images;
+    /// List of images, sorted by the base address (ascending). This should only be set with the `setImages` helper.
+    OnceInit<std::vector<Image>> images;
     std::vector<StackFrame> frames;
     /// If the stack is cut off and incomplete, this may be set to a value other than `None` to indicate the reason.
     /// Usually this happens with stack overflows, or otherwise if the amount of stack frames exceeds the limit.
@@ -167,10 +167,12 @@ struct CrashContext {
     /// Custom data pointer that can be overriden by the user of the library
     void* userData = nullptr;
 
-    Image* imageFor(Address address) const;
-    Image* imageByName(std::string_view name);
+    const Image* imageFor(Address address) const;
+    const Image* imageByName(std::string_view name) const;
 
-    void sortImages();
+    /// This must not be called by user code, it is called once by the crash handler.
+    /// Sets the list of images, automatically sorting it.
+    void setImages(std::vector<Image> imgs);
 
     /// This can be called to mark the crash report as 'degraded', and add an error message to the list of encountered errors.
     /// You can use this in a custom provider if you run into a severe error, which may lead to the crash report being incomplete or invalid.

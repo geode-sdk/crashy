@@ -60,6 +60,7 @@ public:
 
     void addSymbolizer(Symbolizer* symbolizer);
     void addExceptionClassifier(ExceptionClassifier* classifier);
+    void addPreCaptureHook(PreCaptureHook* hook);
     void addImageClassifier(ImageClassifier* classifier);
     void addInfoProvider(InfoProvider* provider);
     void addSink(Sink* sink);

@@ -26,7 +26,7 @@ ptrdiff_t StackFrame::imageOffset() const {
     return address;
 }
 
-static std::string prettyAddress(Address address, Image* image, bool alwaysShowAbsolute = false) {
+static std::string prettyAddress(Address address, const Image* image, bool alwaysShowAbsolute = false) {
     if (!image) {
         // print absolute address
         return fmt::format("0x{:x}", address);
@@ -77,38 +77,42 @@ std::string Register::toString() const {
     return out;
 }
 
-void CrashContext::sortImages() {
-    std::ranges::sort(this->images, std::less{}, &Image::base);
+void CrashContext::setImages(std::vector<Image> imgs) {
+    std::ranges::sort(imgs, std::less{}, &Image::base);
+    this->images.set(std::move(imgs));
 }
 
 void CrashContext::addProcessingError(std::string error) {
     this->processingErrors.push_back(std::move(error));
 }
 
-Image* CrashContext::imageFor(Address address) const {
-    auto it = std::ranges::upper_bound(this->images, address, std::less{}, &Image::base);
-    if (it == this->images.begin()) {
+const Image* CrashContext::imageFor(Address address) const {
+    auto& images = this->images.getUnchecked();
+    auto it = std::ranges::upper_bound(images, address, std::less{}, &Image::base);
+    if (it == images.begin()) {
         return nullptr;
     }
 
     --it;
     if (it->contains(address)) {
-        return const_cast<Image*>(&*it);
+        return &*it;
     }
 
     return nullptr;
 }
 
-Image* CrashContext::imageByName(std::string_view name) {
+const Image* CrashContext::imageByName(std::string_view name) const {
+    auto& images = this->images.getUnchecked();
+
     // try exact match first
-    auto opt = asp::iter::from(this->images)
+    auto opt = asp::iter::from(images)
         .find([&](const Image& img) {
             return img.name == name;
         });
 
     if (opt) return &opt.value().get();
 
-    opt = asp::iter::from(this->images)
+    opt = asp::iter::from(images)
         .find([&](const Image& img) {
             return img.shortName() == name;
         });

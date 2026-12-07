@@ -137,6 +137,8 @@ static size_t getImageSize(struct mach_header_64 const* header) {
 
 
 void AppleBackend::captureImages(CrashContext& ctx) {
+    std::vector<Image> images;
+
     struct task_dyld_info dyldInfo;
     mach_msg_type_number_t count = TASK_DYLD_INFO_COUNT;
     if (task_info(mach_task_self(), TASK_DYLD_INFO, (task_info_t)&dyldInfo, &count) == KERN_SUCCESS) {
@@ -144,7 +146,7 @@ void AppleBackend::captureImages(CrashContext& ctx) {
 
         for (size_t i = 0; i < imageInfos->infoArrayCount; ++i) {
             auto img = imageInfos->infoArray[i];
-            ctx.images.push_back(Image {
+            images.push_back(Image {
                 .base = Address{img.imageLoadAddress},
                 .size = getImageSize((struct mach_header_64 const*)img.imageLoadAddress),
                 .name = img.imageFilePath,
@@ -152,7 +154,7 @@ void AppleBackend::captureImages(CrashContext& ctx) {
         }
     }
 
-    ctx.sortImages();
+    ctx.setImages(std::move(images));
 }
 
 }

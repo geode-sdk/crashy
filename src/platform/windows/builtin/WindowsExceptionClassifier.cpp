@@ -1,5 +1,5 @@
 #include <crashy/builtin/windows/WindowsExceptionClassifier.hpp>
-#include <crashy/util/demangle.hpp>
+#include <crashy/util/Demangle.hpp>
 #include <platform/windows/WindowsBackend.hpp>
 #include <util/debug.hpp>
 #include "ehdata_structs.hpp"

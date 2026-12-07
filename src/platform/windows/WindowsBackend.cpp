@@ -349,6 +349,10 @@ void WindowsBackend::captureRegisters(CrashContext& ctx, const CONTEXT& context)
 }
 
 void WindowsBackend::captureImages(CrashContext& ctx) {
+    if (ctx.images.initialized()) {
+        return;
+    }
+
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
     if (snap == INVALID_HANDLE_VALUE) {
         ctx.addProcessingError(fmt::format("Failed to create th32 snapshot: {}", GetLastError()));
@@ -359,9 +363,11 @@ void WindowsBackend::captureImages(CrashContext& ctx) {
     MODULEENTRY32W me32{};
     me32.dwSize = sizeof(MODULEENTRY32W);
 
+    std::vector<Image> images;
+
     if (Module32FirstW(snap, &me32)) {
         do {
-            ctx.images.push_back(Image {
+            images.push_back(Image {
                 .base = Address{me32.modBaseAddr},
                 .size = me32.modBaseSize,
                 .name = asp::fs::Path::fromWide(me32.szExePath).string(),
@@ -371,7 +377,7 @@ void WindowsBackend::captureImages(CrashContext& ctx) {
 
     CloseHandle(snap);
 
-    ctx.sortImages();
+    ctx.setImages(std::move(images));
 }
 
 struct CustomUnwindEntry {

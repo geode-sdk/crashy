@@ -91,7 +91,7 @@ std::span<const StackFrame> CrashReport::frames() const {
 }
 
 std::span<const Image> CrashReport::images() const {
-    return m_impl->ctx.images;
+    return m_impl->ctx.images.getUnchecked();
 }
 
 std::span<const Register> CrashReport::registers() const {

@@ -18,6 +18,7 @@ struct Config {
     std::vector<ExceptionKind> m_caughtExceptions;
     PriorityVector<Symbolizer> m_symbolizers;
     PriorityVector<ExceptionClassifier> m_exceptionClassifiers;
+    PriorityVector<PreCaptureHook> m_preCaptureHooks;
     PriorityVector<ImageClassifier> m_imageClassifiers;
     PriorityVector<InfoProvider> m_infoProviders;
     PriorityVector<Sink> m_sinks;

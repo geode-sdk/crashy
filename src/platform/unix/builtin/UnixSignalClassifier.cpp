@@ -1,5 +1,5 @@
 #include <crashy/builtin/unix/UnixSignalClassifier.hpp>
-#include <crashy/util/demangle.hpp>
+#include <crashy/util/Demangle.hpp>
 #include <platform/unix/UnixBackend.hpp>
 #include <util/debug.hpp>
 

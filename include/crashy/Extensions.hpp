@@ -48,11 +48,27 @@ public:
     }
 };
 
+/// Calls user code right when a crash occurs, before processing it fully.
+/// The passed context only has the `crashTime` and `exception` fields initialized, with everything else empty.
+/// This hook will be called before other work takes place, such as stack unwinding, image collection or register collection.
+class PreCaptureHook {
+public:
+    virtual ~PreCaptureHook() = default;
+
+    virtual bool process(const CrashContext& context) noexcept = 0;
+
+    /// Overrides the priority of this hook, negative numbers called before positive numbers.
+    virtual int priority() const noexcept {
+        return 0;
+    }
+};
+
 /// Fills extra image information, such as user data pointer, during image classification.
 class ImageClassifier {
 public:
     virtual ~ImageClassifier() = default;
 
+    /// Note: this must not modify the image's base address or size, that will break the crash report.
     virtual void classify(CrashContext& ctx, Image& image) noexcept = 0;
 
     /// Overrides the priority of this classifier, negative numbers called before positive numbers.
@@ -60,8 +76,6 @@ public:
         return 0;
     }
 };
-
-// TODO culprit resolver?
 
 /// Adds extra information to the crash report
 class InfoProvider {

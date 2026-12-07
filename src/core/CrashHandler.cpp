@@ -124,6 +124,15 @@ void CrashHandler::Impl::onCrash(const RawCrash& raw, const RawCrash* initial) n
     ctx.exception.instructionAddress = raw.instructionAddress;
     ctx.exception.faultAddress = raw.faultAddress;
 
+    // run pre capture hooks
+    if (!minimal) {
+        auto config = this->config();
+        for (auto hook : config->m_preCaptureHooks) {
+            hook->process(ctx);
+        }
+    }
+
+    // capture and process crash
     m_backend->capture(ctx, raw, minimal ? CaptureMode::Minimal : CaptureMode::Full);
     this->process(ctx, minimal, initial);
     this->postProcess(ctx);
@@ -186,7 +195,7 @@ static std::string buildRegSection(CrashContext& ctx) {
 static std::string buildImageSection(CrashContext& ctx) {
     std::string out;
 
-    for (auto& image : ctx.images) {
+    for (auto& image : ctx.images.getUnchecked()) {
         out += fmt::format("- {} (0x{:x} - 0x{:x})\n", image.name, image.base, image.base + image.size);
     }
 
@@ -240,7 +249,7 @@ void CrashHandler::Impl::process(CrashContext& ctx, bool minimal, const RawCrash
             }
         }
 
-        for (auto& image : ctx.images) {
+        for (auto& image : ctx.images.getUncheckedMutableUnsafe()) {
             for (auto c : config->m_imageClassifiers) {
                 c->classify(ctx, image);
             }
@@ -324,6 +333,12 @@ void CrashHandler::addSymbolizer(Symbolizer* symbolizer) {
 void CrashHandler::addExceptionClassifier(ExceptionClassifier* classifier) {
     m_impl->configRcu([&](Config& config) {
         config.m_exceptionClassifiers.insert(classifier);
+    });
+}
+
+void CrashHandler::addPreCaptureHook(PreCaptureHook* hook) {
+    m_impl->configRcu([&](Config& config) {
+        config.m_preCaptureHooks.insert(hook);
     });
 }
 

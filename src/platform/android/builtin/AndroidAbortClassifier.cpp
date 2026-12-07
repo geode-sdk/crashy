@@ -1,6 +1,6 @@
 #include <crashy/builtin/android/AndroidAbortClassifier.hpp>
 #include <platform/android/AndroidBackend.hpp>
-#include <crashy/util/demangle.hpp>
+#include <crashy/util/Demangle.hpp>
 
 namespace crashy {
 

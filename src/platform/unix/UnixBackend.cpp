@@ -213,7 +213,9 @@ void UnixBackend::capture(CrashContext& ctx, const RawCrash& raw, CaptureMode mo
     this->captureThreadName(ctx, raw);
     this->captureException(ctx, raw);
     this->captureRegisters(ctx, *context);
-    this->captureImages(ctx);
+    if (!ctx.images.initialized()) {
+        this->captureImages(ctx);
+    }
     this->captureStack(ctx, raw, mode, raw.skipFrames);
 }
 

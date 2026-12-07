@@ -1,5 +1,5 @@
 #include <crashy/builtin/unix/DlAddrSymbolizer.hpp>
-#include <crashy/util/demangle.hpp>
+#include <crashy/util/Demangle.hpp>
 #include <dlfcn.h>
 
 namespace crashy {

@@ -159,8 +159,10 @@ void LinuxBackend::captureRegisters(CrashContext& ctx, const ucontext_t& context
 }
 
 void LinuxBackend::captureImages(CrashContext& ctx) {
+    std::vector<Image> images;
+
     dl_iterate_phdr([](dl_phdr_info* info, size_t, void* arg) {
-        auto ctx = (CrashContext*)arg;
+        auto images = (std::vector<Image>*)arg;
 
         uintptr_t lo = UINTPTR_MAX;
         uintptr_t hi = 0;
@@ -180,16 +182,16 @@ void LinuxBackend::captureImages(CrashContext& ctx) {
             name = asp::fs::readSymlink("/proc/self/exe").unwrapOrDefault().string();
         }
 
-        ctx->images.push_back(Image {
+        images->push_back(Image {
             .base = Address{lo},
             .size = hi - lo,
             .name = std::move(name),
         });
 
         return 0;
-    }, &ctx);
+    }, &images);
 
-    ctx.sortImages();
+    ctx.setImages(std::move(images));
 }
 
 #ifndef __ANDROID__
