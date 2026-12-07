@@ -10,6 +10,8 @@
 
 namespace crashy {
 
+static UserException* g_curUserException;
+
 StackBounds AppleBackend::getCurrentStackBounds() {
     auto high = (uintptr_t)pthread_get_stackaddr_np(pthread_self());
     auto low = high - pthread_get_stacksize_np(pthread_self());
@@ -155,6 +157,36 @@ void AppleBackend::captureImages(CrashContext& ctx) {
     }
 
     ctx.setImages(std::move(images));
+}
+
+ExceptionKind AppleBackend::signalToExceptionKind(int signal, siginfo_t* info, ucontext_t* context) {
+    if (g_curUserException) {
+        return ExceptionKind::User;
+    }
+
+    return UnixBackend::signalToExceptionKind(signal, info, context);
+}
+
+void AppleBackend::buildRawCrash(RawCrash& crash, int signal, siginfo_t* signalInfo, ucontext_t* context) {
+    UnixBackend::buildRawCrash(crash, signal, signalInfo, context);
+
+    // recover our exception pointer
+    if (crash.kind == ExceptionKind::User) {
+        crash.userExceptionInfo = g_curUserException;
+    }
+}
+
+void AppleBackend::triggerCrash(UserException info) {
+    g_curUserException = &info;
+
+    if (pthread_kill(pthread_self(), SIGABRT) != 0) {
+        CRASHY_DEBUG_LOG("Failed to send SIGABRT to self!");
+    }
+
+    g_curUserException = nullptr;
+
+    // do a regular abort on failure
+    std::abort();
 }
 
 }

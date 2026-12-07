@@ -206,6 +206,15 @@ ExceptionKind LinuxBackend::signalToExceptionKind(int signal, siginfo_t* info, u
     return UnixBackend::signalToExceptionKind(signal, info, context);
 }
 
+void LinuxBackend::buildRawCrash(RawCrash& crash, int signal, siginfo_t* signalInfo, ucontext_t* context) {
+    UnixBackend::buildRawCrash(crash, signal, signalInfo, context);
+
+    // recover our exception pointer
+    if (crash.kind == ExceptionKind::User) {
+        crash.userExceptionInfo = (UserException*)signalInfo->si_value.sival_ptr;
+    }
+}
+
 void LinuxBackend::triggerCrash(UserException info) {
     sigval v;
     v.sival_ptr = &info;

@@ -87,10 +87,6 @@ void UnixBackend::buildRawCrash(RawCrash& crash, int signal, siginfo_t* signalIn
     crash.threadId = getThreadId();
     crash.threadHandle = getThreadHandle();
     this->buildRawBacktrace(crash);
-
-    if (crash.kind == ExceptionKind::User) {
-        crash.userExceptionInfo = (UserException*)signalInfo->si_value.sival_ptr;
-    }
 }
 
 void UnixBackend::buildRawBacktrace(RawCrash& crash) {
