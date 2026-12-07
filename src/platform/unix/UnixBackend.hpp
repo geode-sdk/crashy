@@ -35,11 +35,13 @@ protected:
 
     virtual void handlerThread();
     virtual void signalHandler(int signal, siginfo_t* signalInfo, ucontext_t* vcontext);
+    virtual void handleRawCrash(RawCrash& crash);
     virtual void buildRawCrash(RawCrash& crash, int signal, siginfo_t* signalInfo, ucontext_t* context);
     /// Runs as part of buildRawCrash
     virtual void buildRawBacktrace(RawCrash& crash);
     virtual ExceptionKind signalToExceptionKind(int signal, siginfo_t* info, ucontext_t* context);
     virtual bool isStackOverflow(int signal, siginfo_t* info, ucontext_t* context);
+    virtual void registerCustomSignals(const struct sigaction* sigaction, struct sigaction* oldSigaction) {}
 
     virtual Address getPC(ucontext_t* context) = 0;
     virtual Address getSP(ucontext_t* context) = 0;

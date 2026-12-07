@@ -69,6 +69,10 @@ Result<AltStackGuard> CrashHandler::enableStackOverflowGuard() {
     });
 }
 
+void CrashHandler::triggerCrash(UserException info) {
+    m_impl->m_backend->triggerCrash(std::move(info));
+}
+
 CrashHandler::Impl::Impl() {
     m_config.lock() = std::make_shared<Config>();
 }
@@ -115,15 +119,7 @@ bool CrashHandler::Impl::shouldCatch(RawCrash& raw) {
     }
 }
 
-void CrashHandler::Impl::onCrash(const RawCrash& raw, const RawCrash* initial) {
-    bool minimal;
-    {
-        auto concurrency = m_concurrency.lock();
-        concurrency->handlingThread = getThreadId();
-        minimal = concurrency->state == HandlerState::Minimal;
-    }
-
-    CrashContext ctx{};
+void CrashHandler::Impl::initializeContext(CrashContext& ctx, const RawCrash& raw) {
     ctx.crashTime = asp::SystemTime::now();
 
     // set common exception data
@@ -133,6 +129,25 @@ void CrashHandler::Impl::onCrash(const RawCrash& raw, const RawCrash* initial) {
     ctx.exception.exceptionCause = raw.exceptionCause;
     ctx.exception.instructionAddress = raw.instructionAddress;
     ctx.exception.faultAddress = raw.faultAddress;
+
+    // for user exceptions, override some fields
+    if (raw.kind == ExceptionKind::User) {
+        CRASHY_ASSERT(raw.userExceptionInfo);
+        ctx.exception.userData = raw.userExceptionInfo->userData;
+        ctx.exceptionDescription = raw.userExceptionInfo->message;
+    }
+}
+
+void CrashHandler::Impl::onCrash(const RawCrash& raw, const RawCrash* initial) {
+    bool minimal;
+    {
+        auto concurrency = m_concurrency.lock();
+        concurrency->handlingThread = getThreadId();
+        minimal = concurrency->state == HandlerState::Minimal;
+    }
+
+    CrashContext ctx{};
+    this->initializeContext(ctx, raw);
 
     // run pre capture hooks
     if (!minimal) {
@@ -370,6 +385,11 @@ void CrashHandler::addSink(Sink* sink) {
     m_impl->configRcu([&](Config& config) {
         config.m_sinks.insert(sink);
     });
+}
+
+void triggerCrash(UserException info) {
+    auto h = CrashHandler::get();
+    h ? h->triggerCrash(std::move(info)) : std::abort();
 }
 
 }

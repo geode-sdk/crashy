@@ -4,6 +4,8 @@
 
 namespace crashy {
 
+static const int USER_SIGNAL = SIGRTMIN + 4;
+
 class LinuxBackend : public UnixBackend {
 protected:
     StackBounds getCurrentStackBounds() override;
@@ -12,6 +14,10 @@ protected:
     void captureThreadName(CrashContext& ctx, const RawCrash& rawCrash) override;
     void captureRegisters(CrashContext& ctx, const ucontext_t& context) override;
     void captureImages(CrashContext& ctx) override;
+
+    void registerCustomSignals(const struct sigaction* sigaction, struct sigaction* oldSigaction) override;
+    ExceptionKind signalToExceptionKind(int signal, siginfo_t* info, ucontext_t* context) override;
+    void triggerCrash(UserException info) override;
 };
 
 

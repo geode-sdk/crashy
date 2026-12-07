@@ -194,6 +194,30 @@ void LinuxBackend::captureImages(CrashContext& ctx) {
     ctx.setImages(std::move(images));
 }
 
+void LinuxBackend::registerCustomSignals(const struct sigaction* sa, struct sigaction* oldSigaction) {
+    sigaction(USER_SIGNAL, sa, oldSigaction);
+}
+
+ExceptionKind LinuxBackend::signalToExceptionKind(int signal, siginfo_t* info, ucontext_t* context) {
+    if (signal == USER_SIGNAL) {
+        return ExceptionKind::User;
+    }
+
+    return UnixBackend::signalToExceptionKind(signal, info, context);
+}
+
+void LinuxBackend::triggerCrash(UserException info) {
+    sigval v;
+    v.sival_ptr = &info;
+
+    if (pthread_sigqueue(pthread_self(), USER_SIGNAL, v) != 0) {
+        CRASHY_DEBUG_LOG("Failed to send USER_SIGNAL to self: {}", errno);
+    }
+
+    // do a regular abort on failure
+    std::abort();
+}
+
 #ifndef __ANDROID__
 std::unique_ptr<PlatformBackend> createPlatformBackend() {
     return std::make_unique<LinuxBackend>();

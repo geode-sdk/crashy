@@ -122,6 +122,11 @@ static void buildRawCrash(RawCrash& crash, LPEXCEPTION_POINTERS info) {
     buildRawCrash(crash, info->ContextRecord, convertExceptionKind(info->ExceptionRecord->ExceptionCode), info->ExceptionRecord);
 }
 
+static void buildRawCrash(RawCrash& crash, PCONTEXT context, UserException& info, size_t skipFrames = 0) {
+    buildRawCrash(crash, context, ExceptionKind::User, nullptr, "", skipFrames);
+    crash.userExceptionInfo = &info;
+}
+
 static int sehCapture(EXCEPTION_POINTERS** ptrs, EXCEPTION_POINTERS* ep) {
     *ptrs = ep;
     return EXCEPTION_EXECUTE_HANDLER;
@@ -165,6 +170,17 @@ static LONG WINAPI exceptionHandler(LPEXCEPTION_POINTERS info) {
     g_backend->report(crash);
 
     // abort cannot be ignored, so always terminate
+    crashy::breakpointOrDie();
+}
+
+void WindowsBackend::triggerCrash(UserException info) {
+    CONTEXT ctx{};
+    RtlCaptureContext(&ctx);
+
+    RawCrash crash{};
+    buildRawCrash(crash, &ctx, info, 1);
+    g_backend->report(crash);
+
     crashy::breakpointOrDie();
 }
 

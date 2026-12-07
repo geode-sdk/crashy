@@ -57,6 +57,8 @@ public:
         bool checkCustomTables = true
     );
 
+    void triggerCrash(UserException info) override;
+
 private:
     WindowsSemaphore m_semaphore;
     std::shared_ptr<DbgHelpSession> m_dbgHelp;

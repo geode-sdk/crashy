@@ -12,6 +12,7 @@ struct RawCrash {
     Address faultAddress;
     const void* nativeContext = nullptr;
     const void* nativeInfo = nullptr;
+    const UserException* userExceptionInfo = nullptr;
     /// Additional information about the direct cause of an exception.
     /// This can be an abort message or a reason like "pure virtual called".
     InlineString<256> exceptionCause;

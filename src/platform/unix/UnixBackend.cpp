@@ -87,6 +87,10 @@ void UnixBackend::buildRawCrash(RawCrash& crash, int signal, siginfo_t* signalIn
     crash.threadId = getThreadId();
     crash.threadHandle = getThreadHandle();
     this->buildRawBacktrace(crash);
+
+    if (crash.kind == ExceptionKind::User) {
+        crash.userExceptionInfo = (UserException*)signalInfo->si_value.sival_ptr;
+    }
 }
 
 void UnixBackend::buildRawBacktrace(RawCrash& crash) {
@@ -117,10 +121,7 @@ void UnixBackend::buildRawBacktrace(RawCrash& crash) {
     }, &crash);
 }
 
-void UnixBackend::signalHandler(int signal, siginfo_t* signalInfo, ucontext_t* vcontext) {
-    RawCrash crash;
-    this->buildRawCrash(crash, signal, signalInfo, vcontext);
-
+void UnixBackend::handleRawCrash(RawCrash& crash) {
     auto h = CrashHandler::Impl::get();
     if (!h->shouldCatch(crash)) {
         std::_Exit(EXIT_FAILURE);
@@ -138,6 +139,12 @@ void UnixBackend::signalHandler(int signal, siginfo_t* signalInfo, ucontext_t* v
 
     // our job is done here, forever
     crashy::hang();
+}
+
+void UnixBackend::signalHandler(int signal, siginfo_t* signalInfo, ucontext_t* vcontext) {
+    RawCrash crash{};
+    this->buildRawCrash(crash, signal, signalInfo, vcontext);
+    this->handleRawCrash(crash);
 }
 
 Result<> UnixBackend::install() {
@@ -165,6 +172,7 @@ Result<> UnixBackend::install() {
     sigaction(SIGABRT, &action, &m_oldAbort);
     sigaction(SIGBUS, &action, nullptr);
     sigaction(SIGTRAP, &action, nullptr);
+    this->registerCustomSignals(&action, nullptr);
 
     return Ok();
 }

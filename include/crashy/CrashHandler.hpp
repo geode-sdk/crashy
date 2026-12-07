@@ -38,6 +38,7 @@ public:
 
     // Lifecycle
 
+    /// Installs the global OS handler
     Result<> install();
 
     /// Enables the alternate stack for **this specific thread**, to make stack overflows catchable,
@@ -51,6 +52,9 @@ public:
     /// You *must* handle the result and store the guard for as long as this thread lives.
     /// Alternatively, you can call `.leak()` on the guard if this thread is planned to exist forever.
     Result<AltStackGuard> enableStackOverflowGuard();
+
+    /// Intentionally triggers a crash on this thread with the defined message and custom data.
+    [[noreturn]] void triggerCrash(UserException info);
 
     // Configuration
 
@@ -81,5 +85,9 @@ private:
 
     CrashHandler(std::unique_ptr<Impl> impl);
 };
+
+/// Intentionally triggers a crash on this thread with the defined message and custom data.
+/// This uses the global handler. If no global handler is set, aborts instead.
+[[noreturn]] void triggerCrash(UserException info);
 
 }

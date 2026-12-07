@@ -12,6 +12,9 @@ namespace crashy {
 
 /// The kind of exception the crash handler may catch
 enum class ExceptionKind : uint8_t {
+    /// All other exceptions not listed below.
+    Other,
+
     /// An error happened when accessing a memory address, such as missing permissions, page not mapped, wrong alignment, etc.
     /// Represents `EXCEPTION_ACCESS_VIOLATION` on Windows, and `SIGSEGV` or `SIGBUS` on POSIX.
     AccessViolation,
@@ -29,9 +32,8 @@ enum class ExceptionKind : uint8_t {
     CppException,
     /// The program was aborted due to a call to `abort()`, such as by an assertion failure.
     Abort,
-
-    /// All other exceptions not listed above.
-    Other,
+    /// Internal code for user-defined exceptions
+    User,
 };
 
 inline std::string_view format_as(ExceptionKind kind) {
@@ -45,6 +47,7 @@ inline std::string_view format_as(ExceptionKind kind) {
         case ExceptionKind::Abort: return "Abort";
         case ExceptionKind::Integer: return "Integer Exception";
         case ExceptionKind::Other: break;
+        case ExceptionKind::User: return "User Exception";
     }
 
     return "Other Exception";
@@ -136,6 +139,8 @@ struct ExceptionInfo {
     /// Pointer to platform-specific native data.
     /// This is internal to crashy, and should not be used.
     void* nativeData = nullptr;
+    /// Arbitrary user pointer that can be set by an exception classifier or by code that purposefully triggers a crash.
+    void* userData = nullptr;
 };
 
 enum class StackTruncation : uint8_t {
@@ -194,6 +199,13 @@ struct StackBounds {
     operator bool() const {
         return low && high;
     }
+};
+
+struct UserException {
+    /// Custom error message that will be presented in the report
+    std::string message;
+    /// Arbitrary user pointer that will be copied into ExceptionInfo upon the crash
+    void* userData = nullptr;
 };
 
 }

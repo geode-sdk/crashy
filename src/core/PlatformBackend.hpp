@@ -38,6 +38,11 @@ public:
     [[noreturn]] virtual void terminate(CrashContext& ctx) {
         crashy::breakpointOrDie();
     }
+
+    // Called when the user triggers a manual crash
+    [[noreturn]] virtual void triggerCrash(UserException info) {
+        std::abort();
+    }
 };
 
 std::unique_ptr<PlatformBackend> createPlatformBackend();
