@@ -68,6 +68,15 @@ endif()
 # ---------------------
 
 
+# Options
+# ---------------------
+if (CRASHY_DEBUG)
+    list(APPEND PLATFORM_DEFINITIONS "CRASHY_DEBUG")
+endif()
+
+# ---------------------
+
+
 # Add the library itself
 # ---------------------
 if (_build_impl)
@@ -88,15 +97,6 @@ else()
     target_link_libraries(crashy INTERFACE ${LINK_LIBS})
     target_compile_definitions(crashy INTERFACE ${PLATFORM_DEFINITIONS})
 endif()
-# ---------------------
-
-
-# Options
-# ---------------------
-if (CRASHY_DEBUG)
-    target_compile_definitions(crashy PUBLIC CRASHY_DEBUG)
-endif()
-
 # ---------------------
 
 
