@@ -8,7 +8,6 @@ project(crashy VERSION 1.0.0)
 option(CRASHY_DEBUG "Enable debug mode for crashy" OFF)
 option(CRASHY_BUILD_EXAMPLES "Build examples for crashy" OFF)
 option(CRASHY_BUILD_DISASM "Build disassembler" ON)
-option(CRASHY_AS_INTERFACE "" OFF)
 option(CRASHY_BUILD_IMPL "" ON)
 
 file(GLOB BASE_SOURCES CONFIGURE_DEPENDS
@@ -25,16 +24,11 @@ set(CRASHY_SOURCES ${BASE_SOURCES} ${OS_SOURCES})
 
 
 # determine if we are building the entire library
-if (CRASHY_AS_INTERFACE)
-    if (CRASHY_BUILD_IMPL)
-        set(_build_impl ON)
-    else()
-        set(_build_impl OFF)
-    endif()
-else()
+if (CRASHY_BUILD_IMPL)
     set(_build_impl ON)
+else()
+    set(_build_impl OFF)
 endif()
-
 
 # include dependencies
 # ---------------------
@@ -76,29 +70,24 @@ endif()
 
 # Add the library itself
 # ---------------------
-if (CRASHY_AS_INTERFACE)
-    add_library(crashy INTERFACE)
-    target_include_directories(crashy INTERFACE include)
-    target_link_libraries(crashy INTERFACE ${LINK_LIBS})
+if (_build_impl)
+    message(STATUS "Crashy: building static implementation")
 
-    # # TODO: figure out if this is correct
-    # if (_build_impl)
-    #     add_library(crashy_impl INTERFACE)
-    #     target_include_directories(crashy_impl PRIVATE src)
-    #     target_link_libraries(crashy_impl INTERFACE crashy ${LINK_LIBS_IMPL})
-    #     target_sources(crashy_impl INTERFACE ${CRASHY_SOURCES})
-    # endif()
-
-else()
     add_library(crashy STATIC ${CRASHY_SOURCES})
     target_include_directories(crashy PUBLIC include)
     target_include_directories(crashy PRIVATE src)
     target_link_libraries(crashy PUBLIC ${LINK_LIBS})
     target_link_libraries(crashy PRIVATE ${LINK_LIBS_IMPL})
     target_compile_definitions(crashy PUBLIC CRASHY_EXPORTING)
-endif()
+    target_compile_definitions(crashy PUBLIC ${PLATFORM_DEFINITIONS})
+else()
+    message(STATUS "Crashy: building include-only interface library")
 
-target_compile_definitions(crashy PUBLIC ${PLATFORM_DEFINITIONS})
+    add_library(crashy INTERFACE)
+    target_include_directories(crashy INTERFACE include)
+    target_link_libraries(crashy INTERFACE ${LINK_LIBS})
+    target_compile_definitions(crashy INTERFACE ${PLATFORM_DEFINITIONS})
+endif()
 # ---------------------
 
 
