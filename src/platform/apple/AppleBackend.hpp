@@ -5,7 +5,14 @@
 namespace crashy {
 
 class AppleBackend : public UnixBackend {
+public:
+    static AppleBackend* get();
+
+    std::vector<Address> const& getFunctionStarts(Address imageBase);
+
 protected:
+    std::unordered_map<Address, std::vector<Address>> m_functionStarts;
+
     StackBounds getCurrentStackBounds() override;
     Address getPC(ucontext_t* context) override;
     Address getSP(ucontext_t* context) override;
@@ -16,6 +23,9 @@ protected:
 
     ExceptionKind signalToExceptionKind(int signal, siginfo_t* info, ucontext_t* context) override;
     void triggerCrash(UserException info) override;
+
+
+    std::vector<Address> initFunctionStarts(Address imageBase);
 };
 
 

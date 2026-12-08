@@ -5,3 +5,4 @@
 #include "Report.hpp"
 #include "builtin/FileSink.hpp"
 #include "builtin/DisasmProvider.hpp"
+#include "builtin/FunctionStartHelper.hpp"

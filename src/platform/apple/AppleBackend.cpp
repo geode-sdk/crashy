@@ -12,6 +12,13 @@ namespace crashy {
 
 static UserException* g_curUserException;
 
+AppleBackend* AppleBackend::get() {
+    auto handler = CrashHandler::Impl::get();
+    if (!handler) return nullptr;
+
+    return static_cast<AppleBackend*>(handler->m_backend.get());
+}
+
 StackBounds AppleBackend::getCurrentStackBounds() {
     auto high = (uintptr_t)pthread_get_stackaddr_np(pthread_self());
     auto low = high - pthread_get_stacksize_np(pthread_self());
@@ -188,5 +195,73 @@ void AppleBackend::triggerCrash(UserException info) {
     // do a regular abort on failure
     std::abort();
 }
+
+// fun stuff
+
+static uint64_t decodeULEB128(const uint8_t*& p) {
+    uint64_t result = 0;
+    uint64_t shift = 0;
+    do {
+        result |= (uint64_t(*p & 0x7f) << shift);
+        shift += 7;
+    } while (*p++ & 0x80);
+    return result;
+}
+
+std::vector<Address> const& AppleBackend::getFunctionStarts(Address imageBase) {
+    auto it = m_functionStarts.find(imageBase);
+    if (it != m_functionStarts.end()) {
+        return it->second;
+    }
+
+    auto starts = this->initFunctionStarts(imageBase);
+    auto [it2, _] = m_functionStarts.emplace(imageBase, std::move(starts));
+    return it2->second;
+}
+
+std::vector<Address> AppleBackend::initFunctionStarts(Address imageBase) {
+    std::vector<Address> starts;
+
+    auto header = imageBase.ptr<const mach_header_64>();
+    uintptr_t linkeditAddr = 0;
+    uintptr_t linkeditFileOff = 0;
+    uintptr_t textVMAddr = 0;
+    uint32_t dataOff = 0, dataSize = 0;
+
+    auto cmd = reinterpret_cast<const struct load_command*>(header + 1);
+    for (uint32_t i = 0; i < header->ncmds; i++) {
+        if (cmd->cmd == LC_SEGMENT_64) {
+            auto seg = reinterpret_cast<const struct segment_command_64*>(cmd);
+            if (strcmp(seg->segname, SEG_LINKEDIT) == 0) {
+                linkeditAddr = seg->vmaddr;
+                linkeditFileOff = seg->fileoff;
+            } else if (strcmp(seg->segname, SEG_TEXT) == 0) {
+                textVMAddr = seg->vmaddr;
+            }
+        } else if (cmd->cmd == LC_FUNCTION_STARTS) {
+            auto ldc = reinterpret_cast<const struct linkedit_data_command*>(cmd);
+            dataOff = ldc->dataoff;
+            dataSize = ldc->datasize;
+        }
+        cmd = reinterpret_cast<const struct load_command*>((const char*)cmd + cmd->cmdsize);
+    }
+
+    if (!linkeditAddr || !dataOff) return starts;
+
+    uintptr_t slide = reinterpret_cast<uintptr_t>(header) - textVMAddr;
+    const uint8_t* p = reinterpret_cast<const uint8_t*>(linkeditAddr + slide + (dataOff - linkeditFileOff));
+    const uint8_t* end = p + dataSize;
+
+    uintptr_t currentOffset = 0;
+    while (p < end && *p) {
+        uint64_t delta = decodeULEB128(p);
+        if (delta == 0) break;
+        currentOffset += delta;
+        starts.push_back(currentOffset);
+    }
+
+    return starts;
+}
+
 
 }

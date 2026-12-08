@@ -7,6 +7,7 @@
 #include <thread>
 #include <sys/mman.h>
 #include <unwind.h>
+#include <dlfcn.h>
 
 namespace crashy {
 
@@ -257,6 +258,15 @@ void UnixBackend::fallbackSink(const CrashReport& report) {
     auto text = report.toString();
     fmt::println(stderr, "{}", text);
     fflush(stderr);
+}
+
+Address UnixBackend::findImageBaseForAddress(Address address) {
+    Dl_info info{};
+    if (!dladdr(address.ptr(), &info) || !info.dli_fbase) {
+        return {};
+    }
+
+    return Address{info.dli_fbase};
 }
 
 void UnixBackend::terminate(CrashContext& ctx) {

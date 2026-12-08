@@ -43,9 +43,4 @@ size_t Demangler::demangle(const char* mangledName, char* outBuf, size_t outBufS
     return len;
 }
 
-// Currently unsupported
-std::optional<Address> findFunctionStart(Address instruction) {
-    return std::nullopt;
-}
-
 }

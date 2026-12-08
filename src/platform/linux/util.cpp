@@ -12,4 +12,9 @@ bool safeRead(Address address, void* buf, size_t bufSize) noexcept {
     return n == (ssize_t)bufSize;
 }
 
+// Currently unsupported
+std::optional<Address> findFunctionStart(Address instruction, const Image* hintImage) {
+    return std::nullopt;
+}
+
 }

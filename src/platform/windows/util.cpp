@@ -61,7 +61,7 @@ bool safeRead(Address address, void* buf, size_t bufSize) noexcept {
     }
 }
 
-std::optional<Address> findFunctionStart(Address instruction) {
+std::optional<Address> findFunctionStart(Address instruction, const Image* hintImage) {
     UnwindFunctionStart start{};
     UNWIND_HISTORY_TABLE history{};
 
