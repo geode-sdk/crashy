@@ -7,7 +7,7 @@ namespace crashy {
 
 static constexpr size_t INST_SIZE = 4;
 
-struct Arm64Disassembler final : Disassembler {
+struct Arm64Disassembler : Disassembler {
     Arm64Disassembler(DisasmOptions opts) : m_options(opts) {}
 
     Result<DisassemblerOutput> disassemble(Address anchor) override {

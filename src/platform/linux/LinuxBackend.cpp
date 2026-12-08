@@ -5,6 +5,7 @@
 #include <pthread.h>
 #include <dlfcn.h>
 #include <link.h>
+#include <sys/syscall.h>
 
 namespace crashy {
 
@@ -216,10 +217,13 @@ void LinuxBackend::buildRawCrash(RawCrash& crash, int signal, siginfo_t* signalI
 }
 
 void LinuxBackend::triggerCrash(UserException info) {
-    sigval v;
-    v.sival_ptr = &info;
+    siginfo_t si{};
+    si.si_signo = USER_SIGNAL;
+    si.si_code = SI_QUEUE;
+    si.si_value.sival_ptr = &info;
 
-    if (pthread_sigqueue(pthread_self(), USER_SIGNAL, v) != 0) {
+    // pthread_sigqueue on bionic is available only since api 29+, but the syscall exists for longer than that, so use it
+    if (syscall(SYS_rt_tgsigqueueinfo, getpid(), gettid(), USER_SIGNAL, &si) != 0) {
         CRASHY_DEBUG_LOG("Failed to send USER_SIGNAL to self: {}", errno);
     }
 
