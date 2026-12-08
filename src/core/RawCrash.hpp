@@ -28,10 +28,9 @@ struct RawCrash {
 #ifndef CRASHY_IS_WINDOWS
     uint16_t frameCount = 0;
     std::array<Address, 128> frames;
-#else
-    StackBounds stackBounds;
 #endif
     bool framesOverflow = false;
+    StackBounds stackBounds;
 };
 
 }

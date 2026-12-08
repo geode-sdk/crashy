@@ -7,8 +7,11 @@
 #include <mach/mach.h>
 #include <mach-o/dyld_images.h>
 #include <mach-o/dyld.h>
+#include <pthread/stack_np.h>
 
 namespace crashy {
+
+static constexpr size_t MAX_STACK_FRAMES = 128;
 
 static UserException* g_curUserException;
 
@@ -43,6 +46,54 @@ Address AppleBackend::getSP(ucontext_t* context) {
 #else
 #error Unsupported architecture
 #endif
+}
+
+// _Unwind_Backtrace seems to not handle hook handlers correctly on mac/ios, so reimplement frame walking
+void AppleBackend::buildRawBacktrace(RawCrash& crash) {}
+
+void AppleBackend::captureStack(CrashContext& ctx, const RawCrash& raw, CaptureMode mode, uint8_t skipFrames) {
+    auto* ucx = (ucontext_t*)raw.nativeContext;
+    auto& ss = ucx->uc_mcontext->__ss;
+    auto bounds = raw.stackBounds;
+
+    // frame 0: the faulting instruction itself
+    ctx.frames.push_back({
+        .address = raw.instructionAddress,
+        .image = ctx.imageFor(raw.instructionAddress),
+    });
+
+#ifdef CRASHY_ARCH_ARM64
+    Address fp = ss.__fp;
+#else
+    Address fp = ss.__rbp;
+#endif
+
+    while (true) {
+        if (!Address::within(fp, bounds.low, bounds.high) || !fp.isAlignedTo(8)) {
+            ctx.stackTruncation = StackTruncation::UnwindFailure;
+            break;
+        }
+
+        uintptr_t ret = 0;
+        uintptr_t next = pthread_stack_frame_decode_np(fp.value, &ret);
+
+        if (!ret) break;
+
+        // convert the return address to call site
+        auto addr = ret - 1;
+        if (ctx.frames.size() < MAX_STACK_FRAMES) {
+            ctx.frames.push_back({
+                .address = addr,
+                .image = ctx.imageFor(addr),
+            });
+        } else {
+            ctx.stackTruncation = StackTruncation::TooManyFrames;
+            break;
+        }
+
+        if (next <= fp.value) break;
+        fp = next;
+    }
 }
 
 void AppleBackend::captureThreadName(CrashContext& ctx, const RawCrash& rawCrash) {
@@ -176,6 +227,8 @@ ExceptionKind AppleBackend::signalToExceptionKind(int signal, siginfo_t* info, u
 
 void AppleBackend::buildRawCrash(RawCrash& crash, int signal, siginfo_t* signalInfo, ucontext_t* context) {
     UnixBackend::buildRawCrash(crash, signal, signalInfo, context);
+
+    crash.stackBounds = this->getCurrentStackBounds();
 
     // recover our exception pointer
     if (crash.kind == ExceptionKind::User) {
