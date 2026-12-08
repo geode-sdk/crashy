@@ -21,6 +21,7 @@ protected:
     void buildRawBacktrace(RawCrash& crash) override;
     void captureImages(CrashContext& ctx) override;
     void captureStack(CrashContext& ctx, const RawCrash& raw, CaptureMode mode, uint8_t skipFrames) override;
+    void fallbackSink(const CrashReport& report) override;
 };
 
 

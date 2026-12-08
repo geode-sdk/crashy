@@ -8,6 +8,7 @@
 #include <unwindstack/RegsArm64.h>
 #include <unwindstack/RegsArm.h>
 #include <unwindstack/Unwinder.h>
+#include <android/log.h>
 
 using namespace unwindstack;
 
@@ -18,6 +19,8 @@ void AndroidBackend::buildRawBacktrace(RawCrash& crash) {
 }
 
 void AndroidBackend::capture(CrashContext& ctx, const RawCrash& raw, CaptureMode mode) {
+    __android_log_print(ANDROID_LOG_WARN, "crashy", "AndroidBackend::capture called");
+
     m_memory = Memory::CreateProcessMemoryCached(getpid());
     m_maps = std::make_unique<LocalMaps>();
     if (!m_maps->Parse()) {
@@ -144,10 +147,6 @@ void AndroidBackend::captureStack(CrashContext& ctx, const RawCrash& raw, Captur
 
             if (!skipSymbols) {
                 sframe.image = ctx.imageByName(name);
-            } else {
-                // if skip symbols is set to true, we have no images in g_context, so mark the image name as description
-                uintptr_t offset = sframe.address - frame.map_info->start();
-                sframe.description = fmt::format("{} + 0x{:x}", name, offset);
             }
 
             // if there is no map info, it is likely a hook handler and will be handled by the common handler
@@ -169,6 +168,12 @@ void AndroidBackend::captureStack(CrashContext& ctx, const RawCrash& raw, Captur
     } else if (error.code != ERROR_NONE) {
         ctx.stackTruncation = StackTruncation::Other;
     }
+}
+
+void AndroidBackend::fallbackSink(const CrashReport& report) {
+    __android_log_write(ANDROID_LOG_ERROR, "crashy", "crashy: no sinks registered, printing report to logcat");
+    auto text = report.toString();
+    __android_log_write(ANDROID_LOG_ERROR, "crashy", text.data());
 }
 
 void AndroidBackend::installDefaultProviders(CrashHandler& handler) {
