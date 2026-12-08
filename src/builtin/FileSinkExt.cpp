@@ -9,7 +9,7 @@ struct FileSinkExt::Impl {
 };
 
 FileSinkExt::FileSinkExt(asp::fs::Path directory, FileSinkExtOptions&& options)
-    : FileSink(std::move(directory), std::move(options))
+    : FileSink(std::move(directory), std::move(options)), m_impl(std::make_unique<Impl>())
 {
     auto lastCrashedFile = this->directory() / "last-crashed";
     if (lastCrashedFile.exists()) {
