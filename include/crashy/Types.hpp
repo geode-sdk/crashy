@@ -197,6 +197,8 @@ struct UserException {
     std::string message;
     /// Arbitrary user pointer that will be copied into ExceptionInfo upon the crash
     void* userData = nullptr;
+    /// Arbitrary exception code that will be copied into nativeCode of the ExceptionInfo
+    uint32_t code = 0;
 };
 
 }

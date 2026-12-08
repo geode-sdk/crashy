@@ -135,8 +135,9 @@ void CrashHandler::Impl::initializeContext(CrashContext& ctx, const RawCrash& ra
     // for user exceptions, override some fields
     if (raw.kind == ExceptionKind::User) {
         CRASHY_ASSERT(raw.userExceptionInfo);
-        ctx.exception.userData = raw.userExceptionInfo->userData;
         ctx.exceptionDescription = raw.userExceptionInfo->message;
+        ctx.exception.userData = raw.userExceptionInfo->userData;
+        ctx.exception.nativeCode = raw.userExceptionInfo->code;
     }
 }
 

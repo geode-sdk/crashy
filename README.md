@@ -143,3 +143,4 @@ crashy utilizes the following technologies for crash handling:
 * export macros
 * automated testing?
 * the android libc++ demangler thing where we funnily remove or add chars
+* stack overflow on android catches but shows up as access violation, might be a hwasan only thing so verify
