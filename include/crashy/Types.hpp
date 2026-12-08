@@ -1,4 +1,5 @@
 #pragma once
+#include <crashy/util/Platform.hpp>
 #include <string>
 #include <cstdint>
 #include <cstddef>
@@ -36,25 +37,10 @@ enum class ExceptionKind : uint8_t {
     User,
 };
 
-inline std::string_view format_as(ExceptionKind kind) {
-    switch (kind) {
-        case ExceptionKind::AccessViolation: return "Access Violation";
-        case ExceptionKind::Breakpoint: return "Breakpoint";
-        case ExceptionKind::IllegalInstruction: return "Illegal Instruction";
-        case ExceptionKind::FloatingPoint: return "Floating Point Exception";
-        case ExceptionKind::StackOverflow: return "Stack Overflow";
-        case ExceptionKind::CppException: return "C++ Exception";
-        case ExceptionKind::Abort: return "Abort";
-        case ExceptionKind::Integer: return "Integer Exception";
-        case ExceptionKind::Other: break;
-        case ExceptionKind::User: return "User Exception";
-    }
-
-    return "Other Exception";
-}
+CRASHY_DLL std::string_view format_as(ExceptionKind kind);
 
 /// Represents a loaded binary image (.exe, .dll, .so, .dylib)
-struct Image {
+struct CRASHY_DLL Image {
     Address base;
     size_t size = 0;
     /// The name of the image. This may be a full path, a filename or an arbitrary string.
@@ -70,6 +56,11 @@ struct Image {
 
     /// Converts an Address to a relative offset from the base. If not contained, returns the absolute address.
     Address relative(Address address) const;
+
+    /// Returns an AddressRange representing this image
+    AddressRange range() const {
+        return AddressRange { base, size };
+    }
 };
 
 struct StackFrameDebug {
@@ -80,7 +71,7 @@ struct StackFrameDebug {
 };
 
 /// Represents a single function in the call stack
-struct StackFrame {
+struct CRASHY_DLL StackFrame {
     Address address;
     /// Borrowed pointer to the image, this must not outlive the crash context.
     /// This can be null when an image cannot be determined for this frame.
@@ -111,7 +102,7 @@ struct StackFrame {
     std::string toString() const;
 };
 
-struct Register {
+struct CRASHY_DLL Register {
     std::string_view name;
     uintptr_t value = 0;
     std::string description;
@@ -154,7 +145,7 @@ enum class StackTruncation : uint8_t {
     Other,
 };
 
-struct CrashContext {
+struct CRASHY_DLL CrashContext {
     ExceptionInfo exception;
     /// Filled by classifiers
     std::string exceptionDescription;

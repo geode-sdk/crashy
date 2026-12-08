@@ -1,4 +1,5 @@
 #pragma once
+#include <crashy/util/Platform.hpp>
 #include <string_view>
 #include <string>
 #include <cstddef>
@@ -8,7 +9,7 @@
 namespace crashy {
 
 // debug.cpp
-[[noreturn]] void _istr_xrange(size_t n, size_t cap);
+[[noreturn]] CRASHY_DLL void _istr_xrange(size_t n, size_t cap);
 
 /// Fixed capacity string that does not allocate memory.
 template <size_t N>

@@ -87,6 +87,31 @@ struct Address {
     std::strong_ordering operator<=>(Address other) const {
         return value <=> other.value;
     }
+
+    bool isAlignedTo(size_t alignment) const {
+        return (value % alignment) == 0;
+    }
+
+    /// Returns if the given address is within the range [low, high)
+    static bool within(Address address, Address low, Address high) {
+        return address >= low && address < high;
+    }
+};
+
+/// Represents an address range represented as [low, high), used to represent memory / image ranges
+struct AddressRange {
+    Address low;
+    Address high;
+
+    AddressRange() = default;
+    explicit AddressRange(Address low, Address high) : low(low), high(high) {}
+    explicit AddressRange(Address low, size_t size) : low(low), high(low.add(size)) {}
+
+    bool contains(Address address) const {
+        return Address::within(address, low, high);
+    }
+
+    bool operator==(const AddressRange& other) const = default;
 };
 
 }

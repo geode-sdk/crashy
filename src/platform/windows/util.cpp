@@ -1,4 +1,5 @@
 #include <crashy/util/Memory.hpp>
+#include <crashy/util/Demangle.hpp>
 #include <platform/windows/WindowsBackend.hpp>
 #include <util/debug.hpp>
 #include <Windows.h>
@@ -22,30 +23,29 @@ void hang() {
     }
 }
 
-static std::string demangleInner(const char* symbol, bool isClassName) {
-    char demangledBuf[1024];
-
+size_t Demangler::demangle(const char* mangledName, char* outBuf, size_t outBufSize) const {
     DWORD flags = 0;
-    if (isClassName) {
-        symbol += 1; // i know.
+    if (m_options.isClass) {
+        mangledName += 1; // i know.
         flags = UNDNAME_NO_ARGUMENTS;
     }
-
-    size_t written = UnDecorateSymbolName(symbol, demangledBuf, sizeof(demangledBuf), flags);
-    if (written == 0) {
-        // return mangled
-        return std::string(symbol);
-    } else {
-        return std::string(demangledBuf, demangledBuf + written);
+    if (m_options.brief) {
+        flags |= UNDNAME_NO_ACCESS_SPECIFIERS | UNDNAME_NO_ALLOCATION_MODEL | UNDNAME_NO_THISTYPE | UNDNAME_NO_MS_KEYWORDS | UNDNAME_NO_MEMBER_TYPE | UNDNAME_NO_FUNCTION_RETURNS;
     }
-}
 
-std::string demangleFunction(const char* mangledName) {
-    return demangleInner(mangledName, false);
-}
+    size_t written = UnDecorateSymbolName(mangledName, outBuf, outBufSize, flags);
+    if (written != 0) {
+        return written;
+    }
 
-std::string demangleClass(const char* mangledName) {
-    return demangleInner(mangledName, true);
+    // failed!
+    if (m_options.emptyOnFailure) {
+        return 0;
+    }
+
+    size_t len = std::min(strlen(mangledName), outBufSize);
+    std::copy_n(mangledName, len, outBuf);
+    return len;
 }
 
 bool safeRead(Address address, void* buf, size_t bufSize) noexcept {

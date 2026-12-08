@@ -1,5 +1,7 @@
 #pragma once
+
 #ifdef CRASHY_DISASM
+#include <crashy/util/Platform.hpp>
 #include <crashy/Extensions.hpp>
 
 namespace crashy {
@@ -10,7 +12,7 @@ struct DisasmOptions {
 };
 
 /// Provides disassembly of key instructions after a crash
-class DisasmProvider : public InfoProvider {
+class CRASHY_DLL DisasmProvider : public InfoProvider {
 public:
     DisasmProvider(DisasmOptions options = {});
     ~DisasmProvider();

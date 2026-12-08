@@ -10,6 +10,16 @@ namespace crashy {
 
 static asp::SpinLock<CrashHandler*> g_handler;
 
+struct StackOverflowGuard {
+    ~StackOverflowGuard() {
+        if (!m_data) return;
+        CrashHandler::Impl::get()->m_backend->freeStackOverflowStack(m_data);
+    }
+
+    void* m_data = nullptr;
+};
+static thread_local StackOverflowGuard g_guard;
+
 CrashHandler::CrashHandler(std::unique_ptr<Impl> impl) : m_impl(std::move(impl)) {}
 
 static void installDefaultProviders(CrashHandler& handler) {
@@ -49,24 +59,16 @@ Result<> CrashHandler::install() {
     return m_impl->m_backend->install();
 }
 
-void AltStackGuard::freeStack(void* stack) {
-    CrashHandler::Impl::get()->m_backend->freeStackOverflowStack(stack);
-}
+Result<> CrashHandler::enableStackOverflowGuard() {
+    if (g_guard.m_data) return Ok();
 
-void AltStackGuard::leak() {
-    // NOLINTNEXTLINE(bugprone-unused-return-value)
-    (void) m_stack.release();
-}
+    auto result = m_impl->m_backend->enableStackOverflowGuard();
+    if (result.isErr()) {
+        return Err(std::move(result).unwrapErr());
+    }
 
-Result<AltStackGuard> CrashHandler::enableStackOverflowGuard() {
-    return m_impl->m_backend->enableStackOverflowGuard().map([](void* stack) {
-        return AltStackGuard {
-            .m_stack = AltStackGuard::StackPtr{
-                stack,
-                &AltStackGuard::freeStack
-            }
-        };
-    });
+    g_guard.m_data = result.unwrap();
+    return Ok();
 }
 
 void CrashHandler::triggerCrash(UserException info) {

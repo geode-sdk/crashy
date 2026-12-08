@@ -1,4 +1,5 @@
 #pragma once
+#include <crashy/util/Platform.hpp>
 #include <crashy/Extensions.hpp>
 
 namespace crashy {
@@ -7,8 +8,11 @@ namespace crashy {
 /// * C++ exceptions
 /// * Access violations
 /// * Wine function not found stub
-class WindowsExceptionClassifier : public ExceptionClassifier {
+class CRASHY_DLL WindowsExceptionClassifier : public ExceptionClassifier {
 public:
+    WindowsExceptionClassifier();
+    ~WindowsExceptionClassifier();
+
     bool classify(CrashContext& ctx, ExceptionInfo& info) override;
     int priority() const noexcept override;
 };

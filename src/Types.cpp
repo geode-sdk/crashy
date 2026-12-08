@@ -5,6 +5,23 @@
 
 namespace crashy {
 
+std::string_view format_as(ExceptionKind kind) {
+    switch (kind) {
+        case ExceptionKind::AccessViolation: return "Access Violation";
+        case ExceptionKind::Breakpoint: return "Breakpoint";
+        case ExceptionKind::IllegalInstruction: return "Illegal Instruction";
+        case ExceptionKind::FloatingPoint: return "Floating Point Exception";
+        case ExceptionKind::StackOverflow: return "Stack Overflow";
+        case ExceptionKind::CppException: return "C++ Exception";
+        case ExceptionKind::Abort: return "Abort";
+        case ExceptionKind::Integer: return "Integer Exception";
+        case ExceptionKind::Other: break;
+        case ExceptionKind::User: return "User Exception";
+    }
+
+    return "Other Exception";
+}
+
 std::string_view Image::shortName() const {
     auto lastSlash = name.find_last_of("/\\");
     if (lastSlash == std::string_view::npos) {

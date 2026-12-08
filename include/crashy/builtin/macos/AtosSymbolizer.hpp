@@ -1,9 +1,10 @@
 #pragma once
+#include <crashy/util/Platform.hpp>
 #include <crashy/Extensions.hpp>
 
 namespace crashy {
 
-class AtosSymbolizer : public Symbolizer {
+class CRASHY_DLL AtosSymbolizer : public Symbolizer {
 public:
     AtosSymbolizer();
     ~AtosSymbolizer();

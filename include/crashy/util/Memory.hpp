@@ -1,4 +1,5 @@
 #pragma once
+#include <crashy/util/Platform.hpp>
 #include "Address.hpp"
 #include <optional>
 
@@ -9,7 +10,7 @@ namespace crashy {
 /// If the memory could not be read, this function returns `false` rather than crashing the program.
 ///
 /// This function treats the address as volatile, so it guarantees the read is not optimized out by the compiler.
-bool safeRead(Address address, void* buf, size_t bufSize) noexcept;
+CRASHY_DLL bool safeRead(Address address, void* buf, size_t bufSize) noexcept;
 
 /// Attempts to safely read the given value from the given address, using `safeRead`
 /// If the memory could not be read, returns `std::nullopt`

@@ -123,7 +123,7 @@ public:
 
 /// Android unwind hook
 #ifdef CRASHY_IS_ANDROID
-struct AndroidUnwinderContext {
+struct CRASHY_DLL AndroidUnwinderContext {
     uintptr_t getPC();
     uintptr_t getSP();
 

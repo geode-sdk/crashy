@@ -16,3 +16,18 @@
 #else
 # error Unsupported architecture
 #endif
+
+// dllexport macro
+#ifdef _WIN32
+# ifdef CRASHY_EXPORTING
+#  define CRASHY_DLL __declspec(dllexport)
+# else
+#  define CRASHY_DLL __declspec(dllimport)
+# endif
+#else
+# ifdef CRASHY_EXPORTING
+#  define CRASHY_DLL __attribute__((visibility("default")))
+# else
+#  define CRASHY_DLL
+# endif
+#endif

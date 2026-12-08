@@ -1,4 +1,5 @@
 #pragma once
+#include <crashy/util/Platform.hpp>
 #include "CrashHandler.hpp"
 #include "Extensions.hpp"
 #include "Report.hpp"

@@ -1,8 +1,9 @@
 #include "WindowsBackend.hpp"
 #include <crashy/builtin/windows/WindowsExceptionClassifier.hpp>
+#include <crashy/builtin/windows/DbgHelpSymbolizer.hpp>
+#include <crashy/builtin/windows/PEExportSymbolizer.hpp>
 #include <crashy/util/Platform.hpp>
 #include <crashy/util/Memory.hpp>
-#include "builtin/DbgHelpSymbolizer.hpp"
 #include <core/CrashHandlerImpl.hpp>
 #include <util/debug.hpp>
 #include <util/thread.hpp>
@@ -210,6 +211,7 @@ void WindowsBackend::setup() {
 void WindowsBackend::installDefaultProviders(CrashHandler& handler) {
     handler.addExceptionClassifier(new WindowsExceptionClassifier());
     handler.addSymbolizer(new DbgHelpSymbolizer(m_dbgHelp));
+    handler.addSymbolizer(new PEExportSymbolizer());
 }
 
 std::shared_ptr<DbgHelpSession> WindowsBackend::dbgHelp() const {

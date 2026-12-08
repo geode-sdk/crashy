@@ -4,10 +4,14 @@
 #include <Zydis/Zydis.h>
 #include <deque>
 
+#ifndef CRASHY_ARCH_X64
+# error Unsupported architecture for x64 disasm
+#endif
+
 namespace crashy {
 
-struct DisasmProvider::Impl final : Disassembler {
-    Impl(DisasmOptions opts) : m_options(opts) {
+struct X64Disassembler : Disassembler {
+    X64Disassembler(DisasmOptions opts = {}) : m_options(opts) {
         ZydisFormatterInit(&m_formatter, ZYDIS_FORMATTER_STYLE_INTEL);
         ZydisDecoderInit(&m_dec, ZYDIS_MACHINE_MODE_LONG_64, ZYDIS_STACK_WIDTH_64);
     }
@@ -41,12 +45,6 @@ struct DisasmProvider::Impl final : Disassembler {
         });
     }
 
-private:
-    DisasmOptions m_options;
-    std::unordered_map<Address, size_t> m_instructionLengths;
-    ZydisFormatter m_formatter;
-    ZydisDecoder m_dec;
-
     std::optional<Instruction> decodeNext(Address& posCursor, bool dry = false) {
         auto pos = posCursor;
 
@@ -61,24 +59,9 @@ private:
             }
         }
 
-        uint8_t buf[16];
-        size_t readSize = 15;
-
-        while (readSize > 0) {
-            if (safeRead(pos, buf, readSize)) {
-                break;
-            }
-            readSize -= 1;
-        }
-
-        if (readSize == 0) {
-            // failed to read any bytes from that address
-            return std::nullopt;
-        }
-
         ZydisDecodedInstruction inst;
         ZydisDecodedOperand ops[ZYDIS_MAX_OPERAND_COUNT];
-        if (ZYAN_FAILED(ZydisDecoderDecodeFull(&m_dec, buf, readSize, &inst, ops))) {
+        if (!this->decodeRaw(inst, ops, pos)) {
             return std::nullopt;
         }
 
@@ -110,6 +93,36 @@ private:
             .description = text,
         };
     }
+
+    bool decodeRaw(ZydisDecodedInstruction& inst, ZydisDecodedOperand (&ops)[ZYDIS_MAX_OPERAND_COUNT], Address address, size_t limit = 15) {
+        // x64 instructions are at most 15 bytes
+        uint8_t buf[15];
+        size_t readSize = std::min<size_t>(limit, 15);
+
+        while (readSize > 0) {
+            if (safeRead(address, buf, readSize)) {
+                break;
+            }
+            readSize -= 1;
+        }
+
+        if (readSize == 0) {
+            // failed to read any bytes from that address
+            return false;
+        }
+
+        return decodeRaw(inst, ops, buf, readSize);
+    }
+
+    bool decodeRaw(ZydisDecodedInstruction& inst, ZydisDecodedOperand (&ops)[ZYDIS_MAX_OPERAND_COUNT], uint8_t* buf, size_t bufSize) {
+        return ZYAN_SUCCESS(ZydisDecoderDecodeFull(&m_dec, buf, bufSize, &inst, ops));
+    }
+
+private:
+    DisasmOptions m_options;
+    std::unordered_map<Address, size_t> m_instructionLengths;
+    ZydisFormatter m_formatter;
+    ZydisDecoder m_dec;
 
     std::deque<Instruction> decodeNInstructionsBetween(Address start, Address end, size_t limit, bool dry = false) {
         std::deque<Instruction> out;
@@ -174,6 +187,10 @@ private:
 
         return std::nullopt;
     }
+};
+
+struct DisasmProvider::Impl final : X64Disassembler {
+    using X64Disassembler::X64Disassembler;
 };
 
 }

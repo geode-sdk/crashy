@@ -83,16 +83,10 @@ int main() {
     h->install().unwrap();
 
     // The function returns a result (mmap can fail), but realistically it always succeeds so we just unwrap it
-    auto guard = h->enableStackOverflowGuard().unwrap();
+    h->enableStackOverflowGuard().unwrap();
 
-    // From here onwards, any stack overflows happening on main thread
-    // should be caught safely, until the guard is destroyed.
+    // From here onwards, any stack overflows happening on main thread should be caught safely
     functionThatRecurses();
-
-    // If you don't want to store the guard variable, you can leak it.
-    // This is only recommended if you know that your thread will live for the entire duration of the program.
-    // Otherwise, it may cause a memory leak
-    guard.leak();
 }
 ```
 
@@ -100,7 +94,7 @@ For multi-threaded programs:
 ```cpp
 void myThread() {
     // This is a new thread, so the guard has to be enabled individually here
-    auto _guard = crashy::CrashHandler::get()->enableStackOverflowGuard();
+    crashy::CrashHandler::get()->enableStackOverflowGuard();
 
     // Now, stack overflows will once again be catchable
     functionThatRecurses();
@@ -148,3 +142,4 @@ crashy utilizes the following technologies for crash handling:
 * last-crashed marker, but maybe should be done geode side
 * export macros
 * automated testing?
+* the android libc++ demangler thing where we funnily remove or add chars

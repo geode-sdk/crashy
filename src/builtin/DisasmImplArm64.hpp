@@ -7,8 +7,8 @@ namespace crashy {
 
 static constexpr size_t INST_SIZE = 4;
 
-struct DisasmProvider::Impl final : Disassembler {
-    Impl(DisasmOptions opts) : m_options(opts) {}
+struct Arm64Disassembler final : Disassembler {
+    Arm64Disassembler(DisasmOptions opts) : m_options(opts) {}
 
     Result<DisassemblerOutput> disassemble(Address anchor) override {
         // refuse if the address is unaligned
@@ -48,6 +48,10 @@ private:
 
         return Instruction{pos, buf};
     }
+};
+
+struct DisasmProvider::Impl final : Arm64Disassembler {
+    using Arm64Disassembler::Arm64Disassembler;
 };
 
 }

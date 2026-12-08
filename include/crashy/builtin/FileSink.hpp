@@ -1,4 +1,5 @@
 #pragma once
+#include <crashy/util/Platform.hpp>
 #include <crashy/Extensions.hpp>
 #include <asp/fs/Path.hpp>
 
@@ -10,7 +11,7 @@ struct FileSinkOptions {
     std::string nameFormat = "{datetime}.log";
 };
 
-class FileSink : public Sink {
+class CRASHY_DLL FileSink : public Sink {
 public:
     FileSink(asp::fs::Path directory, FileSinkOptions options = {});
 

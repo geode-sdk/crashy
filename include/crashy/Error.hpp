@@ -1,4 +1,5 @@
 #pragma once
+#include <crashy/util/Platform.hpp>
 #include <Geode/Result.hpp>
 #include <fmt/format.h>
 
@@ -16,9 +17,9 @@ enum class ErrorKind : uint16_t {
     SymbolPathTooLong,
 };
 
-std::string_view errorKindName(ErrorKind kind);
+CRASHY_DLL std::string_view errorKindName(ErrorKind kind);
 
-class Error {
+class CRASHY_DLL Error {
 public:
     Error(ErrorKind kind) noexcept;
     Error(ErrorKind kind, std::string message);

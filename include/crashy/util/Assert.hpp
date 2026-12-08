@@ -1,10 +1,11 @@
 #pragma once
+#include <crashy/util/Platform.hpp>
 #include <fmt/format.h>
 
 namespace crashy {
 
-[[noreturn]] void assertionFailure(std::string_view msg);
-void warnLogImpl(std::string_view msg);
+[[noreturn]] CRASHY_DLL void assertionFailure(std::string_view msg);
+CRASHY_DLL void warnLogImpl(std::string_view msg);
 
 template <typename... Args>
 void warnLog(fmt::format_string<Args...> fmt, Args&&... args) {

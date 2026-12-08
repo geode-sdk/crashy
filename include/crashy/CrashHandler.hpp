@@ -16,15 +16,7 @@ enum class HandlerPreset {
     Default,
 };
 
-struct [[nodiscard("Store this till thread death or call `leak()`")]] AltStackGuard {
-    static void freeStack(void* stack);
-    void leak();
-
-    using StackPtr = std::unique_ptr<void, decltype(&AltStackGuard::freeStack)>;
-    StackPtr m_stack;
-};
-
-class CrashHandler {
+class CRASHY_DLL CrashHandler {
 public:
     class Impl;
     ~CrashHandler() = delete;
@@ -48,10 +40,8 @@ public:
     /// This function will allocate extra memory for an alternate stack, so in case this thread runs into a stack overflow,
     /// it should be handled gracefully by crashy. If this isn't called (or if it errors), usually a stack overflow halts the program without any handling.
     ///
-    /// This returns a guard that will automatically free the allocated memory when it goes out of scope.
-    /// You *must* handle the result and store the guard for as long as this thread lives.
-    /// Alternatively, you can call `.leak()` on the guard if this thread is planned to exist forever.
-    Result<AltStackGuard> enableStackOverflowGuard();
+    /// This function is idempotent, and calling it again in the same thread is no-op.
+    Result<> enableStackOverflowGuard();
 
     /// Intentionally triggers a crash on this thread with the defined message and custom data.
     [[noreturn]] void triggerCrash(UserException info);
@@ -59,7 +49,7 @@ public:
     // Configuration
 
     /// Sets what kinds of exceptions the handler should catch. By default, all kinds are caught.
-    /// Some exceptions are uncatchable, and the handler may not run for them (such as stack overflow on some platforms).
+    /// Some exceptions are uncatchable, and the handler may not run for them (such as stack overflows in some cases).
     /// Some exceptions are unskippable, so even if disabled, crashy will terminate the program (e.g. Abort)
     void setCaughtExceptions(std::span<const ExceptionKind> kinds);
 
@@ -88,6 +78,12 @@ private:
 
 /// Intentionally triggers a crash on this thread with the defined message and custom data.
 /// This uses the global handler. If no global handler is set, aborts instead.
-[[noreturn]] void triggerCrash(UserException info);
+[[noreturn]] CRASHY_DLL void triggerCrash(UserException info);
+
+/// Shorthand for triggerCrash with no custom data and the given exception string.
+/// Uses the global handler to intentionally trigger a crash, aborts if no handler is set.
+[[noreturn]] inline void terminate(std::string reason) {
+    triggerCrash({.message = std::move(reason)});
+}
 
 }

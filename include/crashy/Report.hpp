@@ -26,7 +26,7 @@ namespace SectionOrder {
 
 class CrashReport;
 
-class ReportBuilder {
+class CRASHY_DLL ReportBuilder {
 public:
     ReportBuilder(CrashContext& ctx);
     ~ReportBuilder();
@@ -51,7 +51,7 @@ private:
     std::unique_ptr<Impl> m_impl;
 };
 
-class CrashReport {
+class CRASHY_DLL CrashReport {
 public:
     ~CrashReport();
 
