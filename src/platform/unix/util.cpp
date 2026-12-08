@@ -26,21 +26,28 @@ void hang() {
 size_t Demangler::demangle(const char* mangledName, char* outBuf, size_t outBufSize) const {
     int status = 0;
 
-    size_t outSize = 0;
-    abi::__cxa_demangle(mangledName, outBuf, &outSize, &status);
+    // __cxa_demangle strictly requires a malloc'd buffer, so we can't immediately write into outBuf
+    auto ptr = abi::__cxa_demangle(mangledName, nullptr, nullptr, &status);
 
-    if (status == 0) {
-        return outSize;
+    if (status != 0) {
+        // failed!
+        if (m_options.emptyOnFailure) {
+            return 0;
+        }
+
+        // copy mangled name
+        auto mangledSize = strlen(mangledName);
+        auto toCopy = std::min(mangledSize, outBufSize);
+        std::strncpy(outBuf, mangledName, toCopy);
+        return toCopy;
     }
 
-    // failed!
-    if (m_options.emptyOnFailure) {
-        return 0;
-    }
-
-    size_t len = std::min(strlen(mangledName), outBufSize);
-    std::copy_n(mangledName, len, outBuf);
-    return len;
+    // success
+    auto len = strlen(ptr);
+    auto toCopy = std::min(len, outBufSize);
+    std::strncpy(outBuf, ptr, toCopy);
+    free(ptr);
+    return toCopy;
 }
 
 }
