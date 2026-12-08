@@ -1,4 +1,5 @@
 #include <crashy/util/Memory.hpp>
+#include <crashy/util/Function.hpp>
 #include <sys/uio.h>
 #include <unistd.h>
 

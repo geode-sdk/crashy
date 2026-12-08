@@ -13,17 +13,18 @@ struct FileSinkOptions {
 
 class CRASHY_DLL FileSink : public Sink {
 public:
-    FileSink(asp::fs::Path directory, FileSinkOptions options = {});
+    FileSink(asp::fs::Path directory, FileSinkOptions&& options = {});
+    ~FileSink();
 
     void process(CrashReport& report) override;
     int priority() const noexcept override;
 
+    asp::fs::Path const& directory() const;
     asp::fs::Path const& savedReportPath() const;
 
 protected:
-    asp::fs::Path m_directory;
-    asp::fs::Path m_savedReportPath;
-    FileSinkOptions m_options;
+    struct Impl;
+    std::unique_ptr<Impl> m_impl;
 };
 
 }

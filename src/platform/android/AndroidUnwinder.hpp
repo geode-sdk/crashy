@@ -44,8 +44,16 @@ public:
         return regs_->pc();
     }
 
+    void setPC(uintptr_t value) {
+        regs_->set_pc(value);
+    }
+
     uintptr_t getSP() {
         return regs_->sp();
+    }
+
+    void setSP(uintptr_t value) {
+        regs_->set_sp(value);
     }
 
     std::optional<uintptr_t> readPtr(Address address) {

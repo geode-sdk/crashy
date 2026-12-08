@@ -128,7 +128,10 @@ struct CRASHY_DLL AndroidUnwinderContext {
     uintptr_t getSP();
 
     std::optional<uintptr_t> readPtr(Address address);
+
     void setReg(int reg, uintptr_t value);
+    void setPC(uintptr_t value);
+    void setSP(uintptr_t value);
 
 private:
     friend class AndroidUnwinder;

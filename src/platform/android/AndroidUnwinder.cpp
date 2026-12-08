@@ -18,4 +18,12 @@ void AndroidUnwinderContext::setReg(int reg, uintptr_t value) {
     m_context->unwinder->setReg(reg, value);
 }
 
+void AndroidUnwinderContext::setPC(uintptr_t value) {
+    m_context->unwinder->setPC(value);
+}
+
+void AndroidUnwinderContext::setSP(uintptr_t value) {
+    m_context->unwinder->setSP(value);
+}
+
 }
