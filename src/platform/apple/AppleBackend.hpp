@@ -8,6 +8,7 @@ class AppleBackend : public UnixBackend {
 public:
     static AppleBackend* get();
 
+    /// Returns rvas of all functions
     std::vector<Address> const& getFunctionStarts(Address imageBase);
 
 protected:

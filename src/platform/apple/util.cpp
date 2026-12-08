@@ -29,19 +29,21 @@ std::optional<Address> findFunctionStart(Address instruction, const Image* hintI
         imageBase = hintImage->base;
     }
 
-    if (!imageBase) return std::nullopt;
+    if (!imageBase || imageBase > instruction) return std::nullopt;
+
+    auto relativeAddress = instruction - imageBase;
 
     auto& starts = backend->getFunctionStarts(imageBase);
 
     // binary search in function starts
-    auto it = std::ranges::upper_bound(starts, instruction);
+    auto it = std::ranges::upper_bound(starts, Address(relativeAddress));
     if (it == starts.begin()) {
         return std::nullopt; // no function start before this address
     }
 
     // TODO: might be worth validating sections and stuff
     auto start = *(--it);
-    return start;
+    return imageBase + start;
 }
 
 }
