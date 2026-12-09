@@ -1,5 +1,6 @@
 #include <crashy/Types.hpp>
 #include <util/debug.hpp>
+#include <crashy/util/Assert.hpp>
 #include <algorithm>
 #include <asp/iter.hpp>
 
@@ -118,6 +119,17 @@ void CrashContext::addProcessingError(std::string error) {
     this->processingErrors.push_back(std::move(error));
 }
 
+uintptr_t CrashContext::getRegister(RegisterName name) const {
+    return asp::iter::from(this->registers)
+        .find([&](const Register& reg) {
+            return reg.name == name;
+        })
+        .transform([](const Register& reg) {
+            return reg.value;
+        })
+        .value_or(0);
+}
+
 const Image* CrashContext::imageFor(Address address) const {
     auto& images = this->images.getUnchecked();
     auto it = std::ranges::upper_bound(images, address, std::less{}, &Image::base);
@@ -157,5 +169,99 @@ std::string CrashContext::prettyAddress(Address address, bool show) const {
     auto image = this->imageFor(address);
     return ::crashy::prettyAddress(address, image, show);
 }
+
+// Register names
+
+#ifdef CRASHY_ARCH_X64
+std::string_view format_as(RegisterName reg) {
+    using enum RegisterName;
+    switch (reg) {
+        case Rax: return "RAX";
+        case Rbx: return "RBX";
+        case Rcx: return "RCX";
+        case Rdx: return "RDX";
+        case Rsi: return "RSI";
+        case Rdi: return "RDI";
+        case Rsp: return "RSP";
+        case Rbp: return "RBP";
+        case R8: return "R8";
+        case R9: return "R9";
+        case R10: return "R10";
+        case R11: return "R11";
+        case R12: return "R12";
+        case R13: return "R13";
+        case R14: return "R14";
+        case R15: return "R15";
+        case Rip: return "RIP";
+        case Rflags: return "RFLAGS";
+    }
+    CRASHY_ASSERT(false);
+}
+#elif defined(CRASHY_ARCH_ARM64)
+std::string_view format_as(RegisterName reg) {
+    using enum RegisterName;
+    switch (reg) {
+        case X0: return "X0";
+        case X1: return "X1";
+        case X2: return "X2";
+        case X3: return "X3";
+        case X4: return "X4";
+        case X5: return "X5";
+        case X6: return "X6";
+        case X7: return "X7";
+        case X8: return "X8";
+        case X9: return "X9";
+        case X10: return "X10";
+        case X11: return "X11";
+        case X12: return "X12";
+        case X13: return "X13";
+        case X14: return "X14";
+        case X15: return "X15";
+        case X16: return "X16";
+        case X17: return "X17";
+        case X18: return "X18";
+        case X19: return "X19";
+        case X20: return "X20";
+        case X21: return "X21";
+        case X22: return "X22";
+        case X23: return "X23";
+        case X24: return "X24";
+        case X25: return "X25";
+        case X26: return "X26";
+        case X27: return "X27";
+        case X28: return "X28";
+        case Fp: return "FP";
+        case Lr: return "LR";
+        case Sp: return "SP";
+        case Pc: return "PC";
+        case Cpsr: return "CPSR";
+    }
+    CRASHY_ASSERT(false);
+}
+#elif defined(CRASHY_ARCH_ARM)
+std::string_view format_as(RegisterName reg) {
+    using enum RegisterName;
+    switch (reg) {
+        case R0: return "R0";
+        case R1: return "R1";
+        case R2: return "R2";
+        case R3: return "R3";
+        case R4: return "R4";
+        case R5: return "R5";
+        case R6: return "R6";
+        case R7: return "R7";
+        case R8: return "R8";
+        case R9: return "R9";
+        case R10: return "R10";
+        case R11: return "R11";
+        case R12: return "R12";
+        case Sp: return "SP";
+        case Lr: return "LR";
+        case Pc: return "PC";
+        case Cpsr: return "CPSR";
+    }
+    CRASHY_ASSERT(false);
+}
+#endif
 
 }

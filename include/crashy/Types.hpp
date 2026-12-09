@@ -8,6 +8,7 @@
 #include <asp/fs/Path.hpp>
 #include "util/Address.hpp"
 #include "util/OnceInit.hpp"
+#include "Registers.hpp"
 
 namespace crashy {
 
@@ -103,7 +104,7 @@ struct CRASHY_DLL StackFrame {
 };
 
 struct CRASHY_DLL Register {
-    std::string_view name;
+    RegisterName name;
     uintptr_t value = 0;
     std::string description;
     void* userData = nullptr;
@@ -165,6 +166,9 @@ struct CRASHY_DLL CrashContext {
 
     /// Custom data pointer that can be overriden by the user of the library
     void* userData = nullptr;
+
+    /// Retrieves the value of a register by name. This is a convenience function for lookup in `registers`.
+    uintptr_t getRegister(RegisterName name) const;
 
     const Image* imageFor(Address address) const;
     const Image* imageByName(std::string_view name) const;

@@ -73,8 +73,9 @@ void LinuxBackend::captureThreadName(CrashContext& ctx, const RawCrash& rawCrash
 }
 
 void LinuxBackend::captureRegisters(CrashContext& ctx, const ucontext_t& context) {
+    using enum RegisterName;
     auto& ss = context.uc_mcontext;
-    auto reg = [&](std::string_view name, uintptr_t value) {
+    auto reg = [&](RegisterName name, uintptr_t value) {
         ctx.registers.push_back({
             .name = name,
             .value = value,
@@ -82,76 +83,77 @@ void LinuxBackend::captureRegisters(CrashContext& ctx, const ucontext_t& context
     };
 
 #ifdef CRASHY_ARCH_X64
-    reg("RAX", ss.gregs[REG_RAX]);
-    reg("RBX", ss.gregs[REG_RBX]);
-    reg("RCX", ss.gregs[REG_RCX]);
-    reg("RDX", ss.gregs[REG_RDX]);
-    reg("RSI", ss.gregs[REG_RSI]);
-    reg("RDI", ss.gregs[REG_RDI]);
-    reg("RSP", ss.gregs[REG_RSP]);
-    reg("RBP", ss.gregs[REG_RBP]);
-    reg("R8", ss.gregs[REG_R8]);
-    reg("R9", ss.gregs[REG_R9]);
-    reg("R10", ss.gregs[REG_R10]);
-    reg("R11", ss.gregs[REG_R11]);
-    reg("R12", ss.gregs[REG_R12]);
-    reg("R13", ss.gregs[REG_R13]);
-    reg("R14", ss.gregs[REG_R14]);
-    reg("R15", ss.gregs[REG_R15]);
-    reg("RIP", ss.gregs[REG_RIP]);
+    reg(Rax, ss.gregs[REG_RAX]);
+    reg(Rbx, ss.gregs[REG_RBX]);
+    reg(Rcx, ss.gregs[REG_RCX]);
+    reg(Rdx, ss.gregs[REG_RDX]);
+    reg(Rsi, ss.gregs[REG_RSI]);
+    reg(Rdi, ss.gregs[REG_RDI]);
+    reg(Rsp, ss.gregs[REG_RSP]);
+    reg(Rbp, ss.gregs[REG_RBP]);
+    reg(R8, ss.gregs[REG_R8]);
+    reg(R9, ss.gregs[REG_R9]);
+    reg(R10, ss.gregs[REG_R10]);
+    reg(R11, ss.gregs[REG_R11]);
+    reg(R12, ss.gregs[REG_R12]);
+    reg(R13, ss.gregs[REG_R13]);
+    reg(R14, ss.gregs[REG_R14]);
+    reg(R15, ss.gregs[REG_R15]);
+    reg(Rip, ss.gregs[REG_RIP]);
+    reg(Rflags, ss.gregs[REG_EFL]);
 #elif defined(CRASHY_ARCH_ARM64)
-    reg("X0", ss.regs[0]);
-    reg("X1", ss.regs[1]);
-    reg("X2", ss.regs[2]);
-    reg("X3", ss.regs[3]);
-    reg("X4", ss.regs[4]);
-    reg("X5", ss.regs[5]);
-    reg("X6", ss.regs[6]);
-    reg("X7", ss.regs[7]);
-    reg("X8", ss.regs[8]);
-    reg("X9", ss.regs[9]);
-    reg("X10", ss.regs[10]);
-    reg("X11", ss.regs[11]);
-    reg("X12", ss.regs[12]);
-    reg("X13", ss.regs[13]);
-    reg("X14", ss.regs[14]);
-    reg("X15", ss.regs[15]);
-    reg("X16", ss.regs[16]);
-    reg("X17", ss.regs[17]);
-    reg("X18", ss.regs[18]);
-    reg("X19", ss.regs[19]);
-    reg("X20", ss.regs[20]);
-    reg("X21", ss.regs[21]);
-    reg("X22", ss.regs[22]);
-    reg("X23", ss.regs[23]);
-    reg("X24", ss.regs[24]);
-    reg("X25", ss.regs[25]);
-    reg("X26", ss.regs[26]);
-    reg("X27", ss.regs[27]);
-    reg("X28", ss.regs[28]);
-    reg("FP", ss.regs[29]);
-    reg("LR", ss.regs[30]);
-    reg("SP", ss.sp);
-    reg("PC", ss.pc);
-    reg("CPSR", ss.pstate);
+    reg(X0, ss.regs[0]);
+    reg(X1, ss.regs[1]);
+    reg(X2, ss.regs[2]);
+    reg(X3, ss.regs[3]);
+    reg(X4, ss.regs[4]);
+    reg(X5, ss.regs[5]);
+    reg(X6, ss.regs[6]);
+    reg(X7, ss.regs[7]);
+    reg(X8, ss.regs[8]);
+    reg(X9, ss.regs[9]);
+    reg(X10, ss.regs[10]);
+    reg(X11, ss.regs[11]);
+    reg(X12, ss.regs[12]);
+    reg(X13, ss.regs[13]);
+    reg(X14, ss.regs[14]);
+    reg(X15, ss.regs[15]);
+    reg(X16, ss.regs[16]);
+    reg(X17, ss.regs[17]);
+    reg(X18, ss.regs[18]);
+    reg(X19, ss.regs[19]);
+    reg(X20, ss.regs[20]);
+    reg(X21, ss.regs[21]);
+    reg(X22, ss.regs[22]);
+    reg(X23, ss.regs[23]);
+    reg(X24, ss.regs[24]);
+    reg(X25, ss.regs[25]);
+    reg(X26, ss.regs[26]);
+    reg(X27, ss.regs[27]);
+    reg(X28, ss.regs[28]);
+    reg(Fp, ss.regs[29]);
+    reg(Lr, ss.regs[30]);
+    reg(Sp, ss.sp);
+    reg(Pc, ss.pc);
+    reg(Cpsr, ss.pstate);
 #elif defined(CRASHY_ARCH_ARM)
-    reg("R0", ss.arm_r0);
-    reg("R1", ss.arm_r1);
-    reg("R2", ss.arm_r2);
-    reg("R3", ss.arm_r3);
-    reg("R4", ss.arm_r4);
-    reg("R5", ss.arm_r5);
-    reg("R6", ss.arm_r6);
-    reg("R7", ss.arm_r7);
-    reg("R8", ss.arm_r8);
-    reg("R9", ss.arm_r9);
-    reg("R10", ss.arm_r10);
-    reg("R11", ss.arm_fp);
-    reg("R12", ss.arm_ip);
-    reg("SP", ss.arm_sp);
-    reg("LR", ss.arm_lr);
-    reg("PC", ss.arm_pc);
-    reg("CPSR", ss.arm_cpsr);
+    reg(R0, ss.arm_r0);
+    reg(R1, ss.arm_r1);
+    reg(R2, ss.arm_r2);
+    reg(R3, ss.arm_r3);
+    reg(R4, ss.arm_r4);
+    reg(R5, ss.arm_r5);
+    reg(R6, ss.arm_r6);
+    reg(R7, ss.arm_r7);
+    reg(R8, ss.arm_r8);
+    reg(R9, ss.arm_r9);
+    reg(R10, ss.arm_r10);
+    reg(R11, ss.arm_fp);
+    reg(R12, ss.arm_ip);
+    reg(Sp, ss.arm_sp);
+    reg(Lr, ss.arm_lr);
+    reg(Pc, ss.arm_pc);
+    reg(Cpsr, ss.arm_cpsr);
 #else
 # error Unsupported architecture
 #endif

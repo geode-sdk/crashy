@@ -104,8 +104,9 @@ void AppleBackend::captureThreadName(CrashContext& ctx, const RawCrash& rawCrash
 }
 
 void AppleBackend::captureRegisters(CrashContext& ctx, const ucontext_t& context) {
+    using enum RegisterName;
     auto& ss = context.uc_mcontext->__ss;
-    auto reg = [&](std::string_view name, uintptr_t value) {
+    auto reg = [&](RegisterName name, uintptr_t value) {
         ctx.registers.push_back({
             .name = name,
             .value = value,
@@ -113,59 +114,59 @@ void AppleBackend::captureRegisters(CrashContext& ctx, const ucontext_t& context
     };
 
 #ifdef CRASHY_ARCH_X64
-    reg("RAX", ss.__rax);
-    reg("RBX", ss.__rbx);
-    reg("RCX", ss.__rcx);
-    reg("RDX", ss.__rdx);
-    reg("RSI", ss.__rsi);
-    reg("RDI", ss.__rdi);
-    reg("RSP", ss.__rsp);
-    reg("RBP", ss.__rbp);
-    reg("R8", ss.__r8);
-    reg("R9", ss.__r9);
-    reg("R10", ss.__r10);
-    reg("R11", ss.__r11);
-    reg("R12", ss.__r12);
-    reg("R13", ss.__r13);
-    reg("R14", ss.__r14);
-    reg("R15", ss.__r15);
-    reg("RIP", ss.__rip);
-    reg("RFLAGS", ss.__rflags);
+    reg(Rax, ss.__rax);
+    reg(Rbx, ss.__rbx);
+    reg(Rcx, ss.__rcx);
+    reg(Rdx, ss.__rdx);
+    reg(Rsi, ss.__rsi);
+    reg(Rdi, ss.__rdi);
+    reg(Rsp, ss.__rsp);
+    reg(Rbp, ss.__rbp);
+    reg(R8, ss.__r8);
+    reg(R9, ss.__r9);
+    reg(R10, ss.__r10);
+    reg(R11, ss.__r11);
+    reg(R12, ss.__r12);
+    reg(R13, ss.__r13);
+    reg(R14, ss.__r14);
+    reg(R15, ss.__r15);
+    reg(Rip, ss.__rip);
+    reg(Rflags, ss.__rflags);
 #elif defined(CRASHY_ARCH_ARM64)
-    reg("X0", ss.__x[0]);
-    reg("X1", ss.__x[1]);
-    reg("X2", ss.__x[2]);
-    reg("X3", ss.__x[3]);
-    reg("X4", ss.__x[4]);
-    reg("X5", ss.__x[5]);
-    reg("X6", ss.__x[6]);
-    reg("X7", ss.__x[7]);
-    reg("X8", ss.__x[8]);
-    reg("X9", ss.__x[9]);
-    reg("X10", ss.__x[10]);
-    reg("X11", ss.__x[11]);
-    reg("X12", ss.__x[12]);
-    reg("X13", ss.__x[13]);
-    reg("X14", ss.__x[14]);
-    reg("X15", ss.__x[15]);
-    reg("X16", ss.__x[16]);
-    reg("X17", ss.__x[17]);
-    reg("X18", ss.__x[18]);
-    reg("X19", ss.__x[19]);
-    reg("X20", ss.__x[20]);
-    reg("X21", ss.__x[21]);
-    reg("X22", ss.__x[22]);
-    reg("X23", ss.__x[23]);
-    reg("X24", ss.__x[24]);
-    reg("X25", ss.__x[25]);
-    reg("X26", ss.__x[26]);
-    reg("X27", ss.__x[27]);
-    reg("X28", ss.__x[28]);
-    reg("FP", ss.__fp);
-    reg("LR", ss.__lr);
-    reg("SP", ss.__sp);
-    reg("PC", ss.__pc);
-    reg("CPSR", ss.__cpsr);
+    reg(X0, ss.__x[0]);
+    reg(X1, ss.__x[1]);
+    reg(X2, ss.__x[2]);
+    reg(X3, ss.__x[3]);
+    reg(X4, ss.__x[4]);
+    reg(X5, ss.__x[5]);
+    reg(X6, ss.__x[6]);
+    reg(X7, ss.__x[7]);
+    reg(X8, ss.__x[8]);
+    reg(X9, ss.__x[9]);
+    reg(X10, ss.__x[10]);
+    reg(X11, ss.__x[11]);
+    reg(X12, ss.__x[12]);
+    reg(X13, ss.__x[13]);
+    reg(X14, ss.__x[14]);
+    reg(X15, ss.__x[15]);
+    reg(X16, ss.__x[16]);
+    reg(X17, ss.__x[17]);
+    reg(X18, ss.__x[18]);
+    reg(X19, ss.__x[19]);
+    reg(X20, ss.__x[20]);
+    reg(X21, ss.__x[21]);
+    reg(X22, ss.__x[22]);
+    reg(X23, ss.__x[23]);
+    reg(X24, ss.__x[24]);
+    reg(X25, ss.__x[25]);
+    reg(X26, ss.__x[26]);
+    reg(X27, ss.__x[27]);
+    reg(X28, ss.__x[28]);
+    reg(Fp, ss.__fp);
+    reg(Lr, ss.__lr);
+    reg(Sp, ss.__sp);
+    reg(Pc, ss.__pc);
+    reg(Cpsr, ss.__cpsr);
 #else
 #error Unsupported architecture
 #endif

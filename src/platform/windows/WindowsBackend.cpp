@@ -348,30 +348,32 @@ void WindowsBackend::captureException(CrashContext& ctx, const RawCrash& rawCras
 }
 
 void WindowsBackend::captureRegisters(CrashContext& ctx, const CONTEXT& context) {
-    auto reg = [&](std::string_view name, uintptr_t value) {
+    using enum RegisterName;
+    auto reg = [&](RegisterName name, uintptr_t value) {
         ctx.registers.push_back({
             .name = name,
             .value = value,
         });
     };
 
-    reg("RAX", context.Rax);
-    reg("RBX", context.Rbx);
-    reg("RCX", context.Rcx);
-    reg("RDX", context.Rdx);
-    reg("RSI", context.Rsi);
-    reg("RDI", context.Rdi);
-    reg("RSP", context.Rsp);
-    reg("RBP", context.Rbp);
-    reg("R8", context.R8);
-    reg("R9", context.R9);
-    reg("R10", context.R10);
-    reg("R11", context.R11);
-    reg("R12", context.R12);
-    reg("R13", context.R13);
-    reg("R14", context.R14);
-    reg("R15", context.R15);
-    reg("RIP", context.Rip);
+    reg(Rax, context.Rax);
+    reg(Rbx, context.Rbx);
+    reg(Rcx, context.Rcx);
+    reg(Rdx, context.Rdx);
+    reg(Rsi, context.Rsi);
+    reg(Rdi, context.Rdi);
+    reg(Rsp, context.Rsp);
+    reg(Rbp, context.Rbp);
+    reg(R8, context.R8);
+    reg(R9, context.R9);
+    reg(R10, context.R10);
+    reg(R11, context.R11);
+    reg(R12, context.R12);
+    reg(R13, context.R13);
+    reg(R14, context.R14);
+    reg(R15, context.R15);
+    reg(Rip, context.Rip);
+    reg(Rflags, context.EFlags);
 }
 
 void WindowsBackend::captureImages(CrashContext& ctx) {
