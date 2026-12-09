@@ -106,6 +106,9 @@ int main() {
 }
 ```
 
+> [!NOTE]
+> This is not guaranteed to work in Wine due to the way Wine handles stack overflows
+
 ## Platform notes
 
 crashy utilizes the following technologies for crash handling:
@@ -139,8 +142,5 @@ crashy utilizes the following technologies for crash handling:
 
 * lots and lots of testing (general, stack overflows)
 * Minimal mode should still write to some sink (file sink?) so report isnt lost? Or allow user sinks but that's riskier
-* last-crashed marker, but maybe should be done geode side
-* export macros
 * automated testing?
-* the android libc++ demangler thing where we funnily remove or add chars
 * stack overflow on android catches but shows up as access violation, might be a hwasan only thing so verify

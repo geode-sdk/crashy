@@ -22,7 +22,7 @@ FileSink::FileSink(Path directory, FileSinkOptions&& options)
 FileSink::~FileSink() = default;
 
 void FileSink::process(CrashReport& report) {
-    crashy::debugCheck(asp::fs::createDirAll(m_impl->m_directory));
+    (void) asp::fs::createDirAll(m_impl->m_directory);
 
     auto now = asp::SystemTime::now();
 
