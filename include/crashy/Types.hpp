@@ -183,15 +183,6 @@ struct CRASHY_DLL CrashContext {
     std::string prettyAddress(Address address, bool alwaysShowAbsolute = false) const;
 };
 
-struct StackBounds {
-    Address low;
-    Address high;
-
-    operator bool() const {
-        return low && high;
-    }
-};
-
 struct UserException {
     /// Custom error message that will be presented in the report
     std::string message;

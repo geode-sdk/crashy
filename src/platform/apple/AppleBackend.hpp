@@ -35,7 +35,7 @@ public:
 protected:
     std::unordered_map<Address, MachOModule> m_modules;
 
-    StackBounds getCurrentStackBounds() override;
+    AddressRange getCurrentStackBounds() override;
     Address getPC(ucontext_t* context) override;
     Address getSP(ucontext_t* context) override;
     void buildRawBacktrace(RawCrash& crash) override;

@@ -22,10 +22,10 @@ AppleBackend* AppleBackend::get() {
     return static_cast<AppleBackend*>(handler->m_backend.get());
 }
 
-StackBounds AppleBackend::getCurrentStackBounds() {
+AddressRange AppleBackend::getCurrentStackBounds() {
     auto high = (uintptr_t)pthread_get_stackaddr_np(pthread_self());
     auto low = high - pthread_get_stacksize_np(pthread_self());
-    return StackBounds(low, high);
+    return AddressRange(low, high);
 }
 
 Address AppleBackend::getPC(ucontext_t* context) {
@@ -69,7 +69,7 @@ void AppleBackend::captureStack(CrashContext& ctx, const RawCrash& raw, CaptureM
 #endif
 
     while (true) {
-        if (!Address::within(fp, bounds.low, bounds.high) || !fp.isAlignedTo(8)) {
+        if (!bounds.contains(fp) || !fp.isAlignedTo(8)) {
             ctx.stackTruncation = StackTruncation::UnwindFailure;
             break;
         }
@@ -331,7 +331,7 @@ MachOModule AppleBackend::initModule(Address imageBase) {
     for (auto& range : execSections) {
         module.m_executableSections.push_back(RVARange(
             range.low - textVMAddr,
-            range.high - textVMAddr,
+            range.high - textVMAddr
         ));
     }
 

@@ -70,9 +70,9 @@ private:
     void captureException(CrashContext& ctx, const RawCrash& rawCrash);
     void captureRegisters(CrashContext& ctx, const CONTEXT& context);
     void captureImages(CrashContext& ctx);
-    void captureStack(CrashContext& ctx, const StackBounds& stackBounds, const CONTEXT& context, CaptureMode mode, uint8_t skipFrames);
+    void captureStack(CrashContext& ctx, const AddressRange& stackBounds, const CONTEXT& context, CaptureMode mode, uint8_t skipFrames);
     StackFrame buildStackFrame(CrashContext& ctx, const WalkFrame& frame);
-    std::vector<WalkFrame> captureRawStack(CrashContext& ctx, const StackBounds& stackBounds, const CONTEXT& context, CaptureMode mode);
+    std::vector<WalkFrame> captureRawStack(CrashContext& ctx, const AddressRange& stackBounds, const CONTEXT& context, CaptureMode mode);
     UnwindFunctionStart lookupCustomFunction(Address address);
 
     void handlerThread();

@@ -17,7 +17,7 @@ static constexpr size_t ALT_STACK_SIZE = 128 * 1024;
 
 // scary
 static UnixBackend* g_backend;
-static thread_local StackBounds g_stackBounds;
+static thread_local AddressRange g_stackBounds;
 
 void UnixBackend::setup() {}
 

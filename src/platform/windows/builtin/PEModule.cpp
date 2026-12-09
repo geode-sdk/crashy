@@ -26,9 +26,9 @@ void CachedModuleExports::initialize(Address base) {
         if ((section->Characteristics & IMAGE_SCN_MEM_EXECUTE) == 0) continue;
 
         auto vsize = std::max(section->Misc.VirtualSize, section->SizeOfRawData);
-        m_executableSections.push_back(AddressRange{section->VirtualAddress, vsize});
+        m_executableSections.push_back(RVARange{section->VirtualAddress, vsize});
     }
-    std::ranges::sort(m_executableSections, std::less{}, &AddressRange::low);
+    std::ranges::sort(m_executableSections, std::less{}, &RVARange::low);
 
 
     auto exports = base.add(exportDir.VirtualAddress).ptr<IMAGE_EXPORT_DIRECTORY>();
@@ -67,9 +67,9 @@ void CachedModuleExports::initialize(Address base) {
     std::ranges::sort(m_exports, std::less{}, &Export::m_functionRva);
 }
 
-std::optional<AddressRange> CachedModuleExports::findSectionByRva(uint32_t rva) {
+std::optional<RVARange> CachedModuleExports::findSectionByRva(RVA rva) {
     // find the first section with lower or equal base
-    auto it = std::ranges::upper_bound(m_executableSections, Address{rva}, std::less{}, &AddressRange::low);
+    auto it = std::ranges::upper_bound(m_executableSections, rva, std::less{}, &RVARange::low);
     if (it == m_executableSections.begin()) {
         return std::nullopt;
     }
@@ -82,7 +82,7 @@ std::optional<AddressRange> CachedModuleExports::findSectionByRva(uint32_t rva) 
     return std::nullopt;
 }
 
-Export* CachedModuleExports::findFunctionByRva(uint32_t rva) {
+Export* CachedModuleExports::findFunctionByRva(RVA rva) {
     auto it = std::ranges::lower_bound(m_exports, rva, std::less{}, &Export::m_functionRva);
     if (it == m_exports.end() || it->m_functionRva != rva) {
         return nullptr;
@@ -142,7 +142,7 @@ static size_t tryFindFunctionBounds(Address start, size_t limit) {
 }
 #endif
 
-Export* CachedModuleExports::findFunctionByRvaInside(uint32_t rva) {
+Export* CachedModuleExports::findFunctionByRvaInside(RVA rva) {
     auto cacheIt = m_cachedMidFuncRvas.find(rva);
     if (cacheIt != m_cachedMidFuncRvas.end()) {
         // already looked this one up before, return cached result
@@ -188,7 +188,7 @@ Export* CachedModuleExports::findFunctionByRvaInside(uint32_t rva) {
 
     if (!limit) {
         // no limit - scan until section end
-        limit = std::min<size_t>(section->high.sub(candidate.m_functionRva), 0x4000);
+        limit = std::min<size_t>(section->high - candidate.m_functionRva, 0x4000);
     }
 
     size_t lim = limit.value_or(0x1000);

@@ -8,7 +8,7 @@ static const int USER_SIGNAL = SIGRTMIN + 4;
 
 class LinuxBackend : public UnixBackend {
 protected:
-    StackBounds getCurrentStackBounds() override;
+    AddressRange getCurrentStackBounds() override;
     Address getPC(ucontext_t* context) override;
     Address getSP(ucontext_t* context) override;
     void buildRawCrash(RawCrash& crash, int signal, siginfo_t* signalInfo, ucontext_t* context) override;

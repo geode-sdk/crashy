@@ -9,17 +9,17 @@
 
 namespace crashy {
 
-StackBounds LinuxBackend::getCurrentStackBounds() {
+AddressRange LinuxBackend::getCurrentStackBounds() {
     pthread_attr_t attr;
     if (pthread_getattr_np(pthread_self(), &attr) != 0) {
         CRASHY_DEBUG_LOG("pthread_getattr_np failed!");
         return {};
     }
 
-    void* base;
+    void* basep;
     size_t size;
 
-    bool getStackResult = pthread_attr_getstack(&attr, &base, &size) == 0;
+    bool getStackResult = pthread_attr_getstack(&attr, &basep, &size) == 0;
     pthread_attr_destroy(&attr);
 
     if (!getStackResult) {
@@ -27,10 +27,8 @@ StackBounds LinuxBackend::getCurrentStackBounds() {
         return {};
     }
 
-    return StackBounds {
-        .low = Address{base},
-        .high = Address{(uintptr_t)base + size},
-    };
+    Address base{basep};
+    return AddressRange { base, base.add(size) };
 }
 
 Address LinuxBackend::getPC(ucontext_t* context) {

@@ -34,7 +34,7 @@ protected:
     std::optional<RawCrash> m_oldCrash;
     struct sigaction m_oldAbort;
 
-    virtual StackBounds getCurrentStackBounds() = 0;
+    virtual AddressRange getCurrentStackBounds() = 0;
 
     virtual void handlerThread();
     virtual void signalHandler(int signal, siginfo_t* signalInfo, ucontext_t* vcontext);

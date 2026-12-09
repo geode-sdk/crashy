@@ -30,7 +30,7 @@ struct RawCrash {
     std::array<Address, 128> frames;
 #endif
     bool framesOverflow = false;
-    StackBounds stackBounds;
+    AddressRange stackBounds;
 };
 
 }

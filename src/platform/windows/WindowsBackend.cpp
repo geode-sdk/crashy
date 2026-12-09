@@ -68,12 +68,12 @@ static Address getFaultAddress(DWORD code, std::span<const ULONG_PTR> informatio
 
 using GetCurrentThreadStackLimits_t = decltype(GetCurrentThreadStackLimits);
 
-static StackBounds getStackBounds() {
+static AddressRange getStackBounds() {
     auto func = (GetCurrentThreadStackLimits_t*)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetCurrentThreadStackLimits");
     if (func) {
         ULONG_PTR low, high;
         func(&low, &high);
-        return StackBounds(low, high);
+        return AddressRange(low, high);
     }
 
     // On windows versions before 8, this function is unavailable so read from teb
@@ -89,7 +89,7 @@ static StackBounds getStackBounds() {
 #endif
     Address low = *(Address*)((uintptr_t)tib + offset);
 
-    return StackBounds(low, high);
+    return AddressRange(low, high);
 }
 
 static void buildRawCrash(
@@ -455,7 +455,7 @@ UnwindFunctionStart WindowsBackend::lookupFunction(Address pc, UNWIND_HISTORY_TA
     return { fn, imageBase };
 }
 
-std::vector<WalkFrame> WindowsBackend::captureRawStack(CrashContext& ctx, const StackBounds& stackBounds, const CONTEXT& initial, CaptureMode mode) {
+std::vector<WalkFrame> WindowsBackend::captureRawStack(CrashContext& ctx, const AddressRange& stackBounds, const CONTEXT& initial, CaptureMode mode) {
     std::vector<WalkFrame> frames;
 
     CONTEXT wcx = initial;
@@ -516,7 +516,7 @@ std::vector<WalkFrame> WindowsBackend::captureRawStack(CrashContext& ctx, const 
     return frames;
 }
 
-void WindowsBackend::captureStack(CrashContext& ctx, const StackBounds& stackBounds, const CONTEXT& context, CaptureMode mode, uint8_t skipFrames) {
+void WindowsBackend::captureStack(CrashContext& ctx, const AddressRange& stackBounds, const CONTEXT& context, CaptureMode mode, uint8_t skipFrames) {
     ctx.frames = asp::iter::from(this->captureRawStack(ctx, stackBounds, context, mode))
         .skip(skipFrames)
         .map([&](const WalkFrame& frame) {

@@ -99,7 +99,7 @@ struct Address {
 };
 
 /// Helper typedef to reduce confusion
-using RVA = uint64_t;
+using RVA = uint32_t;
 
 /// Represents an address range represented as [low, high), used to represent memory / image ranges
 struct AddressRange {
@@ -109,6 +109,10 @@ struct AddressRange {
     AddressRange() = default;
     explicit AddressRange(Address low, Address high) : low(low), high(high) {}
     explicit AddressRange(Address low, size_t size) : low(low), high(low.add(size)) {}
+
+    operator bool() const {
+        return low != Address{} && high != Address{};
+    }
 
     bool contains(Address address) const {
         return Address::within(address, low, high);

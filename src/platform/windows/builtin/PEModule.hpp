@@ -11,8 +11,8 @@
 namespace crashy {
 
 struct Export {
-    uint32_t m_functionRva = 0;
-    uint32_t m_symbolRva = 0;
+    RVA m_functionRva = 0;
+    RVA m_symbolRva = 0;
     asp::BoxedString m_symbol;
 
     Address function(Address base) const {
@@ -36,9 +36,8 @@ struct Export {
 
 struct CachedModuleExports {
     std::vector<Export> m_exports;
-    std::unordered_map<uint32_t, Export*> m_cachedMidFuncRvas;
-    // Note: this has rvas, not absolute addresses
-    std::vector<AddressRange> m_executableSections;
+    std::unordered_map<RVA, Export*> m_cachedMidFuncRvas;
+    std::vector<RVARange> m_executableSections;
     Address m_base;
 
     bool empty() const {
@@ -47,12 +46,12 @@ struct CachedModuleExports {
 
     void initialize(Address base);
     // Binary search to find export at exact rva (not absolute address!!!)
-    Export* findFunctionByRva(uint32_t rva);
+    Export* findFunctionByRva(RVA rva);
     // Same thing but the address may not be the start of the function and instead be inside
     // Less precise
-    Export* findFunctionByRvaInside(uint32_t rva);
+    Export* findFunctionByRvaInside(RVA rva);
 
-    std::optional<AddressRange> findSectionByRva(uint32_t rva);
+    std::optional<RVARange> findSectionByRva(RVA rva);
 };
 
 struct ModuleSymbolCache {
