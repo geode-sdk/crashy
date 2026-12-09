@@ -19,7 +19,7 @@ bool isDebuggerAttached() {
 
 void hang() {
     while (true) {
-        SuspendThread(GetCurrentThread());
+        Sleep(INFINITE);
     }
 }
 

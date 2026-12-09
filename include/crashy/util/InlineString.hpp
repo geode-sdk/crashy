@@ -43,6 +43,7 @@ public:
     void assign(std::string_view str) noexcept {
         m_size = std::min(str.size(), N);
         std::copy_n(str.data(), m_size, m_data.data());
+        m_data[m_size] = '\0';
     }
 
     /// Assigns the string from the given character pointer
@@ -52,6 +53,7 @@ public:
         while (*str && m_size < N) {
             m_data[m_size++] = *str++;
         }
+        m_data[m_size] = '\0';
     }
 
     /// Appends the given string_view to the end of this string.
@@ -60,6 +62,7 @@ public:
         size_t toCopy = std::min(str.size(), N - m_size);
         std::copy_n(str.data(), toCopy, m_data.data() + m_size);
         m_size += toCopy;
+        m_data[m_size] = '\0';
     }
 
     /// Appends the given character to the end of this string.
@@ -67,6 +70,7 @@ public:
     bool push_back(char c) noexcept {
         if (m_size < N) {
             m_data[m_size++] = c;
+            m_data[m_size] = '\0';
             return true;
         }
         return false;
@@ -74,6 +78,10 @@ public:
 
     operator std::string_view() const noexcept {
         return std::string_view(m_data.data(), m_size);
+    }
+
+    const char* c_str() const noexcept {
+        return m_data.data();
     }
 
     size_t size() const noexcept {
@@ -114,12 +122,17 @@ public:
     }
 
 private:
-    std::array<char, N> m_data;
+    std::array<char, N + 1> m_data;
     size_t m_size = 0;
 
     [[noreturn]] void _xrange(size_t n) const {
         _istr_xrange(n, N);
     }
 };
+
+template <size_t N>
+inline std::string_view format_as(const InlineString<N>& str) {
+    return std::string_view(str);
+}
 
 }

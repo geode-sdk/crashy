@@ -8,6 +8,7 @@
 #include <util/debug.hpp>
 #include <util/thread.hpp>
 #include <asp/iter.hpp>
+#include <asp/fs.hpp>
 #include <asp/thread/Thread.hpp>
 
 #include <signal.h>
@@ -133,11 +134,75 @@ static int sehCapture(EXCEPTION_POINTERS** ptrs, EXCEPTION_POINTERS* ep) {
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
+static bool isShuttingDown() {
+    using Shutdown_t = BOOL(*)();
+    auto func = (Shutdown_t)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlDllShutdownInProgress");
+
+    return func && func();
+}
+
+static std::pair<HMODULE, InlineString<MAX_PATH>> getModuleFromAddress(Address address) {
+    // this is mostly useful for things like geode, where multiple dlls are loaded that use arc
+    // the vtable will be in the same module that created this pollable, so use the vtable ptr
+    HMODULE module;
+
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCSTR)address.ptr(), &module)) {
+        char path[MAX_PATH];
+        if (GetModuleFileNameA(module, path, MAX_PATH)) {
+            return { module, path };
+        }
+    }
+
+    return {};
+}
+
+// crashes in static dtor are very unsafe and often the handler doesn't get to properly run,
+// instead print a message that should always be seen
+//
+// the code here is very cursed, but allocating in this case often just terminates the program instantly,
+// so we perform a zero-allocation file creation with some details
+static void printCrash(RawCrash& crash) {
+    wchar_t path[MAX_PATH];
+    DWORD n = GetCurrentDirectoryW(MAX_PATH, path);
+
+    wsprintfW(path + n, L"\\crashy-shutdown-crash.log");
+    auto file = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        return;
+    }
+
+    auto [module, moduleName] = getModuleFromAddress(crash.instructionAddress);
+
+    char buf[512];
+    auto writemsg = [&]<typename... Args>(const char* fmt, Args... args) {
+        int msglen = wsprintfA(buf, fmt, args...);
+        DWORD w;
+        WriteFile(file, buf, msglen, &w, nullptr);
+    };
+
+    writemsg(
+        "crashy fatal error during shutdown, kind=%d, code=%08lx rip=%p fault=%p\n",
+        (int)crash.kind, crash.nativeCode, crash.instructionAddress.ptr(), crash.faultAddress.ptr()
+    );
+    if (module) {
+        writemsg("module base=%p name=%s\n", module, moduleName.c_str());
+    } else {
+        writemsg("module unavailable!\n");
+    }
+}
+
 void WindowsBackend::report(RawCrash& rawCrash) {
     auto handler = CrashHandler::Impl::get();
     if (!handler->shouldCatch(rawCrash)) {
         // ignore
         return;
+    }
+
+    // if a crash happens in static destruction (during dll shutdown), our threads likely have already been killed,
+    // so we need to handle this fault inline
+    if (isShuttingDown()) {
+        printCrash(rawCrash);
+        return handler->onCrash(rawCrash);
     }
 
     if (m_currentCrash) {
