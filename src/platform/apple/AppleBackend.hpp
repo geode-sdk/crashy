@@ -4,15 +4,36 @@
 
 namespace crashy {
 
+struct MachOModule {
+    /// RVAs of all functions, offsets to module base
+    std::vector<RVA> m_functionStarts;
+    /// List of sections with executable code that we care about (not thunks)
+    std::vector<RVARange> m_executableSections;
+
+    bool isExecutable(RVA rva) const {
+        return asp::iter::from(m_executableSections)
+            .any([&](const RVARange& range) {
+                return range.contains(rva);
+            });
+    }
+
+    std::optional<RVA> findStart(RVA rva) const {
+        if (!isExecutable(rva)) return std::nullopt;
+
+        auto it = std::ranges::upper_bound(m_functionStarts, rva);
+        if (it == m_functionStarts.begin()) return std::nullopt;
+        return *(--it);
+    }
+};
+
 class AppleBackend : public UnixBackend {
 public:
     static AppleBackend* get();
 
-    /// Returns rvas of all functions
-    std::vector<Address> const& getFunctionStarts(Address imageBase);
+    MachOModule const& getMachModule(Address imageBase);
 
 protected:
-    std::unordered_map<Address, std::vector<Address>> m_functionStarts;
+    std::unordered_map<Address, MachOModule> m_modules;
 
     StackBounds getCurrentStackBounds() override;
     Address getPC(ucontext_t* context) override;
@@ -28,7 +49,7 @@ protected:
     void triggerCrash(UserException info) override;
 
 
-    std::vector<Address> initFunctionStarts(Address imageBase);
+    MachOModule initModule(Address imageBase);
 };
 
 

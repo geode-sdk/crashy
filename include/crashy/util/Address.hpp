@@ -98,6 +98,9 @@ struct Address {
     }
 };
 
+/// Helper typedef to reduce confusion
+using RVA = uint64_t;
+
 /// Represents an address range represented as [low, high), used to represent memory / image ranges
 struct AddressRange {
     Address low;
@@ -112,6 +115,21 @@ struct AddressRange {
     }
 
     bool operator==(const AddressRange& other) const = default;
+};
+
+/// Represents an RVA range represented as [low, high)
+struct RVARange {
+    RVA low;
+    RVA high;
+
+    RVARange() = default;
+    explicit RVARange(RVA low, RVA high) : low(low), high(high) {}
+
+    bool contains(RVA rva) const {
+        return rva >= low && rva < high;
+    }
+
+    bool operator==(const RVARange& other) const = default;
 };
 
 }

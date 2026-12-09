@@ -261,19 +261,40 @@ static uint64_t decodeULEB128(const uint8_t*& p) {
     return result;
 }
 
-std::vector<Address> const& AppleBackend::getFunctionStarts(Address imageBase) {
-    auto it = m_functionStarts.find(imageBase);
-    if (it != m_functionStarts.end()) {
+MachOModule const& AppleBackend::getMachModule(Address imageBase) {
+    auto it = m_modules.find(imageBase);
+    if (it != m_modules.end()) {
         return it->second;
     }
 
-    auto starts = this->initFunctionStarts(imageBase);
-    auto [it2, _] = m_functionStarts.emplace(imageBase, std::move(starts));
+    auto module = this->initModule(imageBase);
+    auto [it2, _] = m_modules.emplace(imageBase, std::move(module));
     return it2->second;
 }
 
-std::vector<Address> AppleBackend::initFunctionStarts(Address imageBase) {
-    std::vector<Address> starts;
+static bool isCodeSection(const section_64& section) {
+    if ((section.flags & SECTION_TYPE) != S_REGULAR) {
+        // __stubs
+        return false;
+    }
+
+    if (!(section.flags & (S_ATTR_PURE_INSTRUCTIONS | S_ATTR_SOME_INSTRUCTIONS))) {
+        // __const, __unwind_info, etc.
+        return false;
+    }
+
+    if (section.flags & S_ATTR_DEBUG) {
+        // debug data
+        return false;
+    }
+
+    return section.size > 0;
+}
+
+MachOModule AppleBackend::initModule(Address imageBase) {
+    MachOModule module;
+
+    std::vector<AddressRange> execSections;
 
     auto header = imageBase.ptr<const mach_header_64>();
     uintptr_t linkeditAddr = 0;
@@ -291,6 +312,14 @@ std::vector<Address> AppleBackend::initFunctionStarts(Address imageBase) {
             } else if (strcmp(seg->segname, SEG_TEXT) == 0) {
                 textVMAddr = seg->vmaddr;
             }
+
+            auto sects = reinterpret_cast<const struct section_64*>(seg + 1);
+            for (uint32_t j = 0; j < seg->nsects; j++) {
+                auto& sect = sects[j];
+                if (!isCodeSection(sect)) continue;
+
+                execSections.push_back(AddressRange(sect.addr, sect.size));
+            }
         } else if (cmd->cmd == LC_FUNCTION_STARTS) {
             auto ldc = reinterpret_cast<const struct linkedit_data_command*>(cmd);
             dataOff = ldc->dataoff;
@@ -299,7 +328,16 @@ std::vector<Address> AppleBackend::initFunctionStarts(Address imageBase) {
         cmd = reinterpret_cast<const struct load_command*>((const char*)cmd + cmd->cmdsize);
     }
 
-    if (!linkeditAddr || !dataOff) return starts;
+    for (auto& range : execSections) {
+        module.m_executableSections.push_back(RVARange(
+            range.low - textVMAddr,
+            range.high - textVMAddr,
+        ));
+    }
+
+    std::ranges::sort(module.m_executableSections, {}, &RVARange::low);
+
+    if (!linkeditAddr || !dataOff) return module;
 
     uintptr_t slide = reinterpret_cast<uintptr_t>(header) - textVMAddr;
     const uint8_t* p = reinterpret_cast<const uint8_t*>(linkeditAddr + slide + (dataOff - linkeditFileOff));
@@ -310,10 +348,10 @@ std::vector<Address> AppleBackend::initFunctionStarts(Address imageBase) {
         uint64_t delta = decodeULEB128(p);
         if (delta == 0) break;
         currentOffset += delta;
-        starts.push_back(currentOffset);
+        module.m_functionStarts.push_back(currentOffset);
     }
 
-    return starts;
+    return module;
 }
 
 

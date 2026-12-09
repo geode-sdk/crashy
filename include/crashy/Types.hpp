@@ -96,7 +96,7 @@ struct CRASHY_DLL StackFrame {
 
     /// Returns the offset of the instruction pointer from the base of the image.
     /// If the image is unknown, returns the absolute address.
-    ptrdiff_t imageOffset() const;
+    RVA imageOffset() const;
 
     /// Formats the stack frame into a neat string format
     std::string toString() const;

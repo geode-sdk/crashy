@@ -43,7 +43,7 @@ Address Image::relative(Address address) const {
     return address;
 }
 
-ptrdiff_t StackFrame::imageOffset() const {
+RVA StackFrame::imageOffset() const {
     if (image) {
         CRASHY_DEBUG_ASSERT(this->address >= image->base);
         return address - image->base;

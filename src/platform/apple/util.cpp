@@ -31,19 +31,16 @@ std::optional<Address> findFunctionStart(Address instruction, const Image* hintI
 
     if (!imageBase || imageBase > instruction) return std::nullopt;
 
-    auto relativeAddress = instruction - imageBase;
+    RVA relativeAddress = instruction - imageBase;
 
-    auto& starts = backend->getFunctionStarts(imageBase);
+    auto& module = backend->getMachModule(imageBase);
 
-    // binary search in function starts
-    auto it = std::ranges::upper_bound(starts, Address(relativeAddress));
-    if (it == starts.begin()) {
-        return std::nullopt; // no function start before this address
-    }
+    // if this isn't a part of real executable code, ignore it
+    auto startRva = module.findStart(relativeAddress);
 
-    // TODO: might be worth validating sections and stuff
-    auto start = *(--it);
-    return imageBase + start;
+    return startRva.transform([&](RVA rva) {
+        return imageBase.add(rva);
+    });
 }
 
 }
