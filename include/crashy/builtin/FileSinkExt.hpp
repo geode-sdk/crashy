@@ -3,7 +3,9 @@
 
 namespace crashy {
 
-struct FileSinkExtOptions : FileSinkOptions {};
+struct FileSinkExtOptions : FileSinkOptions {
+    char _reserved_[64]{};
+};
 
 /// More feature-rich version of FileSink. Besides just saving the report as a file in the given directory, it offers the following features:
 /// * Saving an ephemeral 'last-crashed' file indicator, which can be used to detect if the previous launch crashed

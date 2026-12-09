@@ -131,6 +131,7 @@ void CrashHandler::Impl::initializeContext(CrashContext& ctx, const RawCrash& ra
     ctx.exception.exceptionCause = raw.exceptionCause;
     ctx.exception.instructionAddress = raw.instructionAddress;
     ctx.exception.faultAddress = raw.faultAddress;
+    ctx.threadId = raw.threadId;
 
     // for user exceptions, override some fields
     if (raw.kind == ExceptionKind::User) {

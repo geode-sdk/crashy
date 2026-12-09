@@ -64,13 +64,6 @@ struct CRASHY_DLL Image {
     }
 };
 
-struct StackFrameDebug {
-    /// The source file name
-    std::string file;
-    /// The line number in the source file, or 0 if unavailable
-    uint32_t line = 0;
-};
-
 /// Represents a single function in the call stack
 struct CRASHY_DLL StackFrame {
     Address address;
@@ -150,6 +143,7 @@ struct CRASHY_DLL CrashContext {
     ExceptionInfo exception;
     /// Filled by classifiers
     std::string exceptionDescription;
+    uint64_t threadId;
     std::string threadName;
     asp::SystemTime crashTime;
 

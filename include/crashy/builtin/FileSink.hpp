@@ -9,6 +9,8 @@ struct FileSinkOptions {
     /// The format for the filename, with ability to use placeholders such as:
     /// - {datetime} - The current date and time in ISO 8601 format
     std::string nameFormat = "{datetime}.log";
+
+    char _reserved_[64]{};
 };
 
 class CRASHY_DLL FileSink : public Sink {
