@@ -107,6 +107,13 @@ void CrashContext::setImages(std::vector<Image> imgs) {
     this->images.set(std::move(imgs));
 }
 
+void CrashContext::pushFrame(Address address) {
+    this->frames.push_back({
+        .address = address,
+        .image = this->imageFor(address),
+    });
+}
+
 void CrashContext::addProcessingError(std::string error) {
     this->processingErrors.push_back(std::move(error));
 }

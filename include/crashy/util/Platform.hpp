@@ -31,3 +31,9 @@
 #  define CRASHY_DLL
 # endif
 #endif
+
+#ifdef CRASHY_ENABLE_INTERNALS
+# define CRASHY_INTERNAL(x) (x)
+#else
+# define CRASHY_INTERNAL(x) _crashy_internal_ ## x
+#endif

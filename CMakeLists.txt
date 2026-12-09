@@ -89,6 +89,7 @@ if (_build_impl)
     target_link_libraries(crashy PRIVATE ${LINK_LIBS_IMPL})
     target_compile_definitions(crashy PUBLIC CRASHY_EXPORTING)
     target_compile_definitions(crashy PUBLIC ${PLATFORM_DEFINITIONS})
+    target_compile_definitions(crashy PRIVATE CRASHY_ENABLE_INTERNALS)
 else()
     message(STATUS "Crashy: building include-only interface library")
 

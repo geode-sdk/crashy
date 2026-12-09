@@ -169,10 +169,6 @@ struct CRASHY_DLL CrashContext {
     const Image* imageFor(Address address) const;
     const Image* imageByName(std::string_view name) const;
 
-    /// This must not be called by user code, it is called once by the crash handler.
-    /// Sets the list of images, automatically sorting it.
-    void setImages(std::vector<Image> imgs);
-
     /// This can be called to mark the crash report as 'degraded', and add an error message to the list of encountered errors.
     /// You can use this in a custom provider if you run into a severe error, which may lead to the crash report being incomplete or invalid.
     /// The error will be displayed in the generated crash report.
@@ -181,6 +177,14 @@ struct CRASHY_DLL CrashContext {
     /// Returns the address in a `module.dll + 0x1234` form if it's inside a valid image, and an absolute address form otherwise.
     /// If `alwaysShowAbsolute` is true then absolute address is always returned, e.g. `0x12345678 (module.dll + 0x5678)`.
     std::string prettyAddress(Address address, bool alwaysShowAbsolute = false) const;
+
+    /// This must not be called by user code, it is called once by the crash handler.
+    /// Sets the list of images, automatically sorting it.
+    void CRASHY_INTERNAL(setImages)(std::vector<Image> imgs);
+
+    /// Pushes a new stack frame with `address` and `image` fields set.
+    /// Not meant for user code, only for internal crash handling code.
+    void CRASHY_INTERNAL(pushFrame)(Address address);
 };
 
 struct UserException {

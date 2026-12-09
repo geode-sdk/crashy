@@ -57,10 +57,7 @@ void AppleBackend::captureStack(CrashContext& ctx, const RawCrash& raw, CaptureM
     auto bounds = raw.stackBounds;
 
     // frame 0: the faulting instruction itself
-    ctx.frames.push_back({
-        .address = raw.instructionAddress,
-        .image = ctx.imageFor(raw.instructionAddress),
-    });
+    ctx.pushFrame(raw.instructionAddress);
 
 #ifdef CRASHY_ARCH_ARM64
     Address fp = ss.__fp;
@@ -82,10 +79,7 @@ void AppleBackend::captureStack(CrashContext& ctx, const RawCrash& raw, CaptureM
         // convert the return address to call site
         auto addr = ret - 1;
         if (ctx.frames.size() < MAX_STACK_FRAMES) {
-            ctx.frames.push_back({
-                .address = addr,
-                .image = ctx.imageFor(addr),
-            });
+            ctx.pushFrame(addr);
         } else {
             ctx.stackTruncation = StackTruncation::TooManyFrames;
             break;
