@@ -14,24 +14,32 @@
 
 namespace crashy {
 
-DisasmProvider::DisasmProvider(DisasmOptions options) : m_impl(std::make_unique<Impl>(options)) {}
+struct DisasmProvider::Impl final : DisassemblerImpl {
+    using DisassemblerImpl::DisassemblerImpl;
+
+    DisasmOptions m_options;
+};
+
+DisasmProvider::DisasmProvider(DisasmOptions&& options) : m_impl(std::make_unique<Impl>()) {
+    m_impl->m_options = std::move(options);
+}
 
 DisasmProvider::~DisasmProvider() = default;
 
 void DisasmProvider::provide(CrashContext& ctx, ReportBuilder& report) {
-    if (ctx.exception.kind == ExceptionKind::IllegalInstruction) {
-        // no point in disassembling what's invalid
-        return;
-    }
-
     auto address = ctx.exception.instructionAddress;
-    auto result = m_impl->disassemble(address);
+    auto result = m_impl->disassembleWindow(address, m_impl->m_options.instructionsBefore, m_impl->m_options.instructionsAfter);
     if (!result) {
         CRASHY_DEBUG_LOG("Failed to disassemble code: {}", result.unwrapErr());
         return;
     }
 
     auto& output = result.unwrap();
+    if (output.instructions.empty()) {
+        CRASHY_DEBUG_LOG("No instructions disassembled");
+        return;
+    }
+
     std::string text;
 
     auto image = ctx.imageFor(address);
@@ -46,9 +54,9 @@ void DisasmProvider::provide(CrashContext& ctx, ReportBuilder& report) {
             text += "   ";
         }
 
-        std::string_view desc{ins.description};
+        std::string desc{ins.description};
         if (desc.empty()) {
-            desc = "???";
+            desc = fmt::format("???? ({})", m_impl->formatRawInstruction(ins.raw));
         }
 
         text += fmt::format("{}: {}\n", ctx.prettyAddress(ins.address), desc);

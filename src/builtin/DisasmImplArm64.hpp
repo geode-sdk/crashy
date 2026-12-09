@@ -5,53 +5,95 @@
 
 namespace crashy {
 
-static constexpr size_t INST_SIZE = 4;
+static constexpr size_t INST_SIZE = MAX_INSTRUCTION_SIZE;
 
 struct Arm64Disassembler : Disassembler {
-    Arm64Disassembler(DisasmOptions opts) : m_options(opts) {}
+    using Disassembler::decode;
 
-    Result<DisassemblerOutput> disassemble(Address anchor) override {
+    Arm64Disassembler() = default;
+
+    std::optional<RawInstruction> readRawInstruction(Address address, size_t maxRead = INST_SIZE) override {
         // refuse if the address is unaligned
-        if (anchor.value % INST_SIZE != 0) {
-            return Err(ErrorKind::InvalidInput);
+        if (!address.isAlignedTo(INST_SIZE) || maxRead < INST_SIZE) {
+            return std::nullopt;
         }
 
-        std::vector<Instruction> out;
-
-        auto startAddr = anchor.sub(INST_SIZE * m_options.instructionsBefore);
-        auto endAddr = anchor.add(INST_SIZE * m_options.instructionsAfter);
-
-        for (auto pos = startAddr; pos < endAddr; pos = pos.add(INST_SIZE)) {
-            auto inst = decodeNext(pos);
-            out.push_back(std::move(inst).value_or(Instruction{pos, ""}));
+        auto raw = safeRead(address.ptr<uint32_t>());
+        if (!raw) {
+            return std::nullopt;
         }
 
-        return Ok(DisassemblerOutput{std::move(out)});
+        return RawInstruction{*raw};
     }
 
-private:
-    DisasmOptions m_options;
-
-    std::optional<Instruction> decodeNext(Address pos) {
-        auto value = safeRead(pos.ptr<uint32_t>());
-        if (!value) return std::nullopt;
-
+    std::optional<Instruction> decode(Address pos, const RawInstruction& raw, bool dry = false) override {
         Da64Inst inst;
-        da64_decode(*value, &inst);
+        da64_decode(raw.value, &inst);
 
         if (inst.mnem == DA64I_UNKNOWN) {
             return std::nullopt;
         }
 
+        if (dry) {
+            return Instruction {
+                .address = pos,
+                .raw = raw,
+            };
+        }
+
         char buf[256];
         da64_format(&inst, buf);
 
-        return Instruction{pos, buf};
+        return Instruction {
+            .address = pos,
+            .description = buf,
+            .raw = raw,
+        };
+    }
+
+    Result<DisassemblerOutput> disassembleWindow(Address anchor, size_t instBefore, size_t instAfter) override {
+        if (!anchor.isAlignedTo(INST_SIZE)) {
+            return Err(ErrorKind::InvalidInput);
+        }
+
+        std::vector<Instruction> out;
+
+        auto startAddr = anchor.sub(INST_SIZE * instBefore);
+        auto endAddr = anchor.add(INST_SIZE * instAfter);
+
+        for (auto pos = startAddr; pos < endAddr; pos += INST_SIZE) {
+            auto rawInst = this->readRawInstruction(pos);
+            if (!rawInst) {
+                // can't read this address, just skip it
+                continue;
+            }
+
+            auto inst = this->decode(pos, *rawInst);
+            if (inst) {
+                // valid instruction
+                out.push_back(std::move(inst.value()));
+            } else {
+                // invalid instruction, but readable
+                out.push_back(Instruction {
+                    .address = pos,
+                    .raw = *rawInst,
+                });
+            }
+        }
+
+        return Ok(DisassemblerOutput{std::move(out)});
+    }
+
+    std::string formatRawInstruction(const RawInstruction& raw) override {
+        uint8_t byte1 = (raw.value >> 24) & 0xFF;
+        uint8_t byte2 = (raw.value >> 16) & 0xFF;
+        uint8_t byte3 = (raw.value >> 8) & 0xFF;
+        uint8_t byte4 = raw.value & 0xFF;
+
+        return fmt::format("{:02x} {:02x} {:02x} {:02x}", byte4, byte3, byte2, byte1);
     }
 };
 
-struct DisasmProvider::Impl final : Arm64Disassembler {
-    using Arm64Disassembler::Arm64Disassembler;
-};
+using DisassemblerImpl = Arm64Disassembler;
 
 }

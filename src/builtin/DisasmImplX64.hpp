@@ -11,67 +11,52 @@
 namespace crashy {
 
 struct X64Disassembler : Disassembler {
-    X64Disassembler(DisasmOptions opts = {}) : m_options(opts) {
+    using Disassembler::decode;
+
+    X64Disassembler() {
         ZydisFormatterInit(&m_formatter, ZYDIS_FORMATTER_STYLE_INTEL);
         ZydisDecoderInit(&m_dec, ZYDIS_MACHINE_MODE_LONG_64, ZYDIS_STACK_WIDTH_64);
     }
 
-    Result<DisassemblerOutput> disassemble(Address anchor) override {
-        auto funcStartOpt = findFunctionStart(anchor);
-        if (!funcStartOpt) {
-            funcStartOpt = this->findStartHeuristic(anchor, m_options.instructionsBefore);
+    std::optional<RawInstruction> readRawInstruction(Address address, size_t maxRead = MAX_INSTRUCTION_SIZE) override {
+        RawInstruction raw{};
+        size_t readSize = std::min<size_t>(maxRead, MAX_INSTRUCTION_SIZE);
+
+        while (readSize > 0) {
+            if (safeRead(address, raw.bytes.data(), readSize)) {
+                break;
+            }
+            readSize -= 1;
         }
 
-        // if we cannot find the function start, only disasm the instructions at and after the anchor
-        auto funcStart = funcStartOpt.value_or(anchor);
-
-        std::vector<Instruction> out;
-
-        // decode *all* instructions before the anchor
-        auto before = decodeNInstructionsBetween(funcStart, anchor, m_options.instructionsBefore);
-        out.insert_range(out.end(), before);
-
-        // decode instructions at and after the anchor
-        Address pos = anchor;
-        for (size_t i = 0; i < m_options.instructionsAfter; i++) {
-            auto inst = decodeNext(pos);
-            if (!inst) break;
-
-            out.push_back(std::move(inst.value()));
+        if (readSize == 0) {
+            // failed to read any bytes from that address
+            return std::nullopt;
         }
 
-        return Ok(DisassemblerOutput {
-            .instructions = std::move(out),
-        });
+        raw.length = readSize;
+        return raw;
     }
 
-    std::optional<Instruction> decodeNext(Address& posCursor, bool dry = false) {
-        auto pos = posCursor;
-
+    std::optional<Instruction> decode(Address pos, const RawInstruction& raw, bool dry = false) override {
         if (dry) {
             // if dry is enabled we can use a cached length
-            auto it = m_instructionLengths.find(posCursor);
+            auto it = m_instructionLengths.find(pos);
             if (it != m_instructionLengths.end()) {
-                posCursor += it->second;
-                return Instruction {
-                    .address = pos,
-                };
+                return makeRaw(pos, raw, it->second);
             }
         }
 
         ZydisDecodedInstruction inst;
         ZydisDecodedOperand ops[ZYDIS_MAX_OPERAND_COUNT];
-        if (!this->decodeRaw(inst, ops, pos)) {
+        if (!this->decodeRaw(inst, ops, raw)) {
             return std::nullopt;
         }
 
-        posCursor += inst.length;
         m_instructionLengths[pos] = inst.length;
 
         if (dry) {
-            return Instruction {
-                .address = pos,
-            };
+            return makeRaw(pos, raw, inst.length);
         }
 
         char text[256];
@@ -85,41 +70,91 @@ struct X64Disassembler : Disassembler {
             pos,
             nullptr
         ))) {
-            return std::nullopt;
+            return makeRaw(pos, raw, inst.length);
         }
 
         return Instruction {
             .address = pos,
             .description = text,
+            .raw = RawInstruction {
+                .bytes = raw.bytes,
+                .length = inst.length,
+            },
         };
     }
 
-    bool decodeRaw(ZydisDecodedInstruction& inst, ZydisDecodedOperand (&ops)[ZYDIS_MAX_OPERAND_COUNT], Address address, size_t limit = 15) {
-        // x64 instructions are at most 15 bytes
-        uint8_t buf[15];
-        size_t readSize = std::min<size_t>(limit, 15);
-
-        while (readSize > 0) {
-            if (safeRead(address, buf, readSize)) {
-                break;
-            }
-            readSize -= 1;
+    Result<DisassemblerOutput> disassembleWindow(Address anchor, size_t instBefore, size_t instAfter) override {
+        auto funcStartOpt = findFunctionStart(anchor);
+        if (!funcStartOpt) {
+            funcStartOpt = this->findStartHeuristic(anchor, instBefore);
         }
 
-        if (readSize == 0) {
-            // failed to read any bytes from that address
+        // if we cannot find the function start, only disasm the instructions at and after the anchor
+        auto funcStart = funcStartOpt.value_or(anchor);
+
+        std::vector<Instruction> out;
+
+        // decode *all* instructions before the anchor
+        auto before = decodeNInstructionsBetween(funcStart, anchor, instBefore);
+        out.insert_range(out.end(), before);
+
+        // decode instructions at and after the anchor
+        Address pos = anchor;
+        for (size_t i = 0; i < instAfter; i++) {
+            auto rawInst = this->readRawInstruction(pos);
+            if (!rawInst) {
+                break;
+            }
+
+            auto inst = this->decode(pos, *rawInst);
+            if (inst) {
+                // valid instruction
+                pos += inst->raw.length;
+                out.push_back(std::move(inst.value()));
+            } else {
+                // invalid instruction, add raw bytes and halt
+                out.push_back(Instruction {
+                    .address = pos,
+                    .raw = *rawInst,
+                });
+
+                break;
+            }
+        }
+
+        return Ok(DisassemblerOutput {
+            .instructions = std::move(out),
+        });
+    }
+
+    std::string formatRawInstruction(const RawInstruction& raw) override {
+        std::string out;
+
+        for (uint8_t i = 0; i < raw.length; i++) {
+            out += fmt::format("{:02x} ", raw.bytes[i]);
+        }
+
+        if (!out.empty()) {
+            out.pop_back();
+        }
+
+        return out;
+    }
+
+    bool decodeRaw(ZydisDecodedInstruction& inst, ZydisDecodedOperand (&ops)[ZYDIS_MAX_OPERAND_COUNT], Address address, size_t limit = MAX_INSTRUCTION_SIZE) {
+        auto rawInst = this->readRawInstruction(address, limit);
+        if (!rawInst) {
             return false;
         }
 
-        return decodeRaw(inst, ops, buf, readSize);
+        return decodeRaw(inst, ops, *rawInst);
     }
 
-    bool decodeRaw(ZydisDecodedInstruction& inst, ZydisDecodedOperand (&ops)[ZYDIS_MAX_OPERAND_COUNT], uint8_t* buf, size_t bufSize) {
-        return ZYAN_SUCCESS(ZydisDecoderDecodeFull(&m_dec, buf, bufSize, &inst, ops));
+    bool decodeRaw(ZydisDecodedInstruction& inst, ZydisDecodedOperand (&ops)[ZYDIS_MAX_OPERAND_COUNT], const RawInstruction& raw) {
+        return ZYAN_SUCCESS(ZydisDecoderDecodeFull(&m_dec, raw.bytes.data(), raw.length, &inst, ops));
     }
 
 private:
-    DisasmOptions m_options;
     std::unordered_map<Address, size_t> m_instructionLengths;
     ZydisFormatter m_formatter;
     ZydisDecoder m_dec;
@@ -130,7 +165,7 @@ private:
 
         Address pos = start;
         while (pos < end) {
-            auto inst = decodeNext(pos, true);
+            auto inst = this->decodeNext(pos, true);
             if (!inst) break;
 
             // add this instruction to ring buffer
@@ -150,9 +185,8 @@ private:
         // after a successful dry run, get the actual instructions with descriptions
         if (!dry) {
             for (auto& ins : out) {
-                Address pos = ins.address;
-                if (auto full = decodeNext(pos, false)) {
-                    ins = std::move(full.value());
+                if (auto fullInst = this->decode(ins.address, ins.raw, false)) {
+                    ins = std::move(fullInst.value());
                 }
             }
         }
@@ -180,17 +214,25 @@ private:
             pos = pos.sub(1);
 
             // stop if we went too far and found nothing
-            if (pos.distance(anchor) > nBefore * 15) {
+            if (pos.distance(anchor) > nBefore * MAX_INSTRUCTION_SIZE) {
                 break;
             }
         }
 
         return std::nullopt;
     }
+
+    Instruction makeRaw(Address address, const RawInstruction& raw, uint8_t size) {
+        return Instruction {
+            .address = address,
+            .raw = RawInstruction {
+                .bytes = raw.bytes,
+                .length = size,
+            }
+        };
+    }
 };
 
-struct DisasmProvider::Impl final : X64Disassembler {
-    using X64Disassembler::X64Disassembler;
-};
+using DisassemblerImpl = X64Disassembler;
 
 }

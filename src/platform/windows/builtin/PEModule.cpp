@@ -96,7 +96,7 @@ static size_t tryFindFunctionBounds(Address start, size_t limit) {
     Address end = start.add(limit);
     Address pos = start;
 
-    X64Disassembler disassembler;
+    DisassemblerImpl disassembler;
 
     ZydisDecodedInstruction inst;
     ZydisDecodedOperand ops[ZYDIS_MAX_OPERAND_COUNT];
