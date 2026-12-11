@@ -100,6 +100,10 @@ struct CRASHY_DLL PEModule {
         auto rva = address.sub(this->base());
         return this->getSectionByRva(rva);
     }
+    /// Returns an iterator over all sections in this module. Sections are sorted by address ascending.
+    PESectionIterator sections() {
+        return PESectionIterator(*this);
+    }
 
     size_t getExportCount() const;
     /// Gets the export by its index. Exports are sorted by address ascending.
@@ -112,6 +116,10 @@ struct CRASHY_DLL PEModule {
     size_t getImportCount() const;
     /// Gets the import by its index. Imports are sorted by address ascending.
     std::optional<PEImport> getImportByIndex(size_t index, const GetImportOptions& options = {});
+    /// Returns an iterator over all imports in this module. Imports are sorted by address ascending.
+    PEImportIterator imports() {
+        return PEImportIterator(*this);
+    }
 
 private:
     struct Impl;
