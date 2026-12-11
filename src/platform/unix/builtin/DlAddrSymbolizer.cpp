@@ -21,7 +21,12 @@ bool DlAddrSymbolizer::symbolize(CrashContext& ctx, StackFrame& frame) {
 
     auto offset = frame.address.sub(info.dli_saddr);
 
-    frame.symbol = demangleFunction(info.dli_sname);
+
+    Demangler demangler{DemanglerOptions {
+        .isClass = false,
+    }};
+
+    frame.symbol = demangler.demangleBoxed(info.dli_sname);
     frame.offset = offset;
 
     return true;

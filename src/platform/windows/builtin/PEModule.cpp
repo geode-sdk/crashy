@@ -215,14 +215,11 @@ Export* CachedModuleExports::findFunctionByRvaInside(RVA rva) {
 
 
 CachedModuleExports& ModuleSymbolCache::getModule(Address base) {
-    auto it = m_modules.find(base);
-    if (it != m_modules.end()) {
-        return it->second;
+    auto [it, inserted] = m_modules.try_emplace(base);
+    if (inserted) {
+        it->second.initialize(base);
     }
-
-    auto [newIt, _] = m_modules.emplace(base, CachedModuleExports{});
-    newIt->second.initialize(base);
-    return newIt->second;
+    return it->second;
 }
 
 std::shared_ptr<ModuleSymbolCache> sharedSymbolCache() {

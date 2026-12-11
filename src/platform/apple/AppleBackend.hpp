@@ -49,7 +49,7 @@ protected:
     void triggerCrash(UserException info) override;
 
 
-    MachOModule initModule(Address imageBase);
+    void initModule(MachOModule& module, Address imageBase);
 };
 
 

@@ -257,14 +257,12 @@ static uint64_t decodeULEB128(const uint8_t*& p) {
 }
 
 MachOModule const& AppleBackend::getMachModule(Address imageBase) {
-    auto it = m_modules.find(imageBase);
-    if (it != m_modules.end()) {
-        return it->second;
+    auto [it, inserted] = m_modules.try_emplace(imageBase);
+    if (inserted) {
+        this->initModule(it->second, imageBase);
     }
 
-    auto module = this->initModule(imageBase);
-    auto [it2, _] = m_modules.emplace(imageBase, std::move(module));
-    return it2->second;
+    return it->second;
 }
 
 static bool isCodeSection(const section_64& section) {
@@ -286,9 +284,7 @@ static bool isCodeSection(const section_64& section) {
     return section.size > 0;
 }
 
-MachOModule AppleBackend::initModule(Address imageBase) {
-    MachOModule module;
-
+void AppleBackend::initModule(MachOModule& module, Address imageBase) {
     std::vector<AddressRange> execSections;
 
     auto header = imageBase.ptr<const mach_header_64>();
@@ -332,7 +328,7 @@ MachOModule AppleBackend::initModule(Address imageBase) {
 
     std::ranges::sort(module.m_executableSections, {}, &RVARange::low);
 
-    if (!linkeditAddr || !dataOff) return module;
+    if (!linkeditAddr || !dataOff) return;
 
     uintptr_t slide = reinterpret_cast<uintptr_t>(header) - textVMAddr;
     const uint8_t* p = reinterpret_cast<const uint8_t*>(linkeditAddr + slide + (dataOff - linkeditFileOff));
@@ -345,8 +341,6 @@ MachOModule AppleBackend::initModule(Address imageBase) {
         currentOffset += delta;
         module.m_functionStarts.push_back(currentOffset);
     }
-
-    return module;
 }
 
 
