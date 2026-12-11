@@ -199,7 +199,9 @@ struct PEModule::Impl {
 
         auto imp = m_base.add(importDir.VirtualAddress).ptr<IMAGE_IMPORT_DESCRIPTOR>();
         for (; imp->Name; imp++) {
-            auto iltBase = imp->OriginalFirstThunk ?: imp->FirstThunk;
+            auto iltBase = imp->OriginalFirstThunk;
+            if (!iltBase) continue;
+
             auto ilt = m_base.add(iltBase).ptr<IMAGE_THUNK_DATA>();
             auto dllName = m_base.add(imp->Name).ptr<const char>();
 
