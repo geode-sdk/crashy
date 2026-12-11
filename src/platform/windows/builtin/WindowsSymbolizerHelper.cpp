@@ -1,14 +1,12 @@
 #include <crashy/builtin/windows/WindowsSymbolizerHelper.hpp>
-#include "PEModule.hpp"
+#include <crashy/module/PEModule.hpp>
+#include <crashy/util/Function.hpp>
 
 namespace crashy {
 
-struct WindowsSymbolizerHelper::Impl {
-    std::shared_ptr<ModuleSymbolCache> m_cache;
-};
+struct WindowsSymbolizerHelper::Impl {};
 
-WindowsSymbolizerHelper::WindowsSymbolizerHelper()
-    : m_impl(std::make_unique<Impl>(sharedSymbolCache())) {}
+WindowsSymbolizerHelper::WindowsSymbolizerHelper() : m_impl(std::make_unique<Impl>()) {}
 
 WindowsSymbolizerHelper::~WindowsSymbolizerHelper() = default;
 
@@ -16,19 +14,20 @@ bool WindowsSymbolizerHelper::symbolize(CrashContext& ctx, StackFrame& frame) {
     auto image = frame.image;
     if (!image) return false;
 
-    auto& module = m_impl->m_cache->getModule(image->base);
+    auto module = getPEModule(image->base);
+    if (!module) return false;
 
     std::optional<Address> start;
-    Export* exp = nullptr;
+    std::optional<PEExport> exp;
 
     if ((start = crashy::findFunctionStart(frame.address))) {
         CRASHY_ASSERT(image->contains(*start));
-        exp = module.findFunctionByRva(image->relative(*start));
+        exp = module->getExportByRva(image->relative(*start));
     } else {
         // This function is not in the pdata or custom function tables, which means we don't have reliable function boundaries
-        exp = module.findFunctionByRvaInside(image->relative(frame.address));
+        exp = module->getExportByRvaInside(image->relative(frame.address));
         if (exp) {
-            start = exp->function(image->base);
+            start = image->base.add(exp->functionRva);
         }
     }
 
@@ -42,7 +41,7 @@ bool WindowsSymbolizerHelper::symbolize(CrashContext& ctx, StackFrame& frame) {
     found.start = *start;
     found.offset = frame.address.sub(*start);
     if (exp) {
-        found.symbol = exp->symbol(m_impl->m_cache->m_demangler, image->base);
+        found.symbol = exp->symbol;
     }
 
     return this->symbolizeWithin(ctx, frame, found);

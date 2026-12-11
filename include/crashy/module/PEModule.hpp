@@ -1,0 +1,138 @@
+#pragma once
+#include <crashy/util/Address.hpp>
+#include <crashy/util/Platform.hpp>
+#include <asp/iter.hpp>
+#include <memory>
+
+namespace crashy {
+
+struct PEModule;
+
+/// Represents a single section in a PE module
+struct PESection {
+    RVARange range;
+    /// Name of the section
+    std::string_view name;
+    /// Whether the data in the section can be executed
+    bool executable = false;
+
+    /// Returns the absolute address where this section begins. For RVA use `range.low`.
+    Address start(PEModule& module) const;
+    /// Returns the absolute address where this section ends. For RVA use `range.high`.
+    Address end(PEModule& module) const;
+
+    size_t size() const {
+        return range.high - range.low;
+    }
+};
+
+struct PEExport {
+    /// Relative offset to function start from the base
+    RVA functionRva;
+    /// Relative offset to the raw symbol string from the base, or 0 if not available
+    RVA symbolRva;
+    /// Resolved & demangled symbol, if available and enabled.
+    std::string_view symbol;
+};
+
+struct PEImport {
+    /// Relative offset to the name of the import string from the base
+    RVA nameRva;
+    // TODO
+};
+
+struct GetExportOptions {
+    /// Whether to resolve and demangle the symbol string
+    bool resolve = true;
+};
+
+struct GetImportOptions {
+    /// Whether to resolve and demangle the symbol string
+    bool resolve = true;
+};
+
+struct PESectionIterator : asp::iter::Iter<PESectionIterator, PESection> {
+    PESectionIterator(PEModule& module) : m_module(module) {}
+    std::optional<PESection> next();
+private:
+    PEModule& m_module;
+    size_t m_idx = 0;
+};
+
+/// A shared handle to a PE module, this can be cheaply copied while referring to the same module.
+/// Note that this is not thread-safe, and potentially mutating operations must be used by one thread at a time.
+struct CRASHY_DLL PEModule {
+    PEModule(Address base);
+    PEModule(const PEModule&) = default;
+    PEModule& operator=(const PEModule&) = default;
+    PEModule(PEModule&&) = default;
+    PEModule& operator=(PEModule&&) = default;
+
+    Address base() const;
+    size_t size() const;
+    bool valid() const;
+
+    size_t getSectionCount() const;
+    /// Gets the section by its index. Sections are sorted by address ascending.
+    std::optional<PESection> getSectionByIndex(size_t index);
+    /// Gets the section that contains the given RVA.
+    std::optional<PESection> getSectionByRva(RVA rva);
+    /// Gets the section that contains the given absolute runtime address.
+    std::optional<PESection> getSectionByAddress(Address address) {
+        auto rva = address.sub(this->base());
+        return this->getSectionByRva(rva);
+    }
+
+    size_t getExportCount() const;
+    /// Gets the export by its index. Exports are sorted by address ascending.
+    std::optional<PEExport> getExportByIndex(size_t index, const GetExportOptions& options = {});
+    /// Gets the export by exact RVA of the function start
+    std::optional<PEExport> getExportByRva(RVA rva, const GetExportOptions& options = {});
+    /// Gets the export by an RVA that may be somewhere inside the function. This is far less precise and may return false positives.
+    std::optional<PEExport> getExportByRvaInside(RVA rva, const GetExportOptions& options = {});
+
+    size_t getImportCount() const;
+    /// Gets the import by its index. Imports are sorted by address ascending.
+    std::optional<PEImport> getImportByIndex(size_t index, const GetImportOptions& options = {});
+
+private:
+    struct Impl;
+    std::shared_ptr<Impl> m_impl;
+};
+
+/// Returns a parsed PE module that is currently mapped to this base address.
+/// If `base` does not represent a valid base address, returns nullopt.
+///
+/// This utilizes internal cache, and is not thread-safe. Calling this function multiple times
+/// will return a handle to the same module, so work is not done redundantly.
+CRASHY_DLL std::optional<PEModule> getPEModule(Address base);
+
+/// Returns a parsed PE module that contains this address. If no module is found for this address, returns nullopt.
+/// Utilizes cache, same as `getPEModule`.
+CRASHY_DLL std::optional<PEModule> getPEModuleContaining(Address addr);
+
+/// Returns a parsed PE module by the given name. If no module is currently mapped with this name, returns nullopt.
+/// Utilizes cache, same as `getPEModule`.
+CRASHY_DLL std::optional<PEModule> getPEModuleByName(const char* name);
+
+/// Returns a parsed PE module by the given name. If no module is currently mapped with this name, returns nullopt.
+/// Utilizes cache, same as `getPEModule`.
+CRASHY_DLL std::optional<PEModule> getPEModuleByName(const wchar_t* name);
+
+inline Address PESection::start(PEModule& module) const {
+    return module.base().add(range.low);
+}
+
+inline Address PESection::end(PEModule& module) const {
+    return module.base().add(range.high);
+}
+
+inline std::optional<PESection> PESectionIterator::next() {
+    if (m_idx >= m_module.getSectionCount()) {
+        return std::nullopt;
+    }
+
+    return m_module.getSectionByIndex(m_idx++);
+}
+
+}
