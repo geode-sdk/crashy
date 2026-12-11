@@ -7,6 +7,8 @@
 
 namespace crashy {
 
+struct RVA;
+
 /// Represents an opaque memory address, is a unified replacement to uintptr_t and void*
 struct Address {
     uintptr_t value = 0;
@@ -75,6 +77,9 @@ struct Address {
         return *(T*)value;
     }
 
+    /// Resolves the provided to an absolute address using `this` as a base
+    Address resolve(RVA rva) const;
+
     /// Returns absolute distance between two addresses
     uintptr_t distance(Address other) const {
         return value > other.value ? value - other.value : other.value - value;
@@ -99,7 +104,91 @@ struct Address {
 };
 
 /// Helper typedef to reduce confusion
-using RVA = uint64_t;
+struct RVA {
+    uint64_t value = 0;
+
+    RVA() = default;
+    RVA(uint64_t value) : value(value) {}
+    RVA(Address) = delete;
+
+    explicit operator bool() const {
+        return value != 0;
+    }
+
+    operator uint64_t() const {
+        return value;
+    }
+
+    operator Address() = delete;
+
+    RVA add(ptrdiff_t offset) const {
+        return RVA(value + offset);
+    }
+
+    template <std::integral T>
+    RVA operator+(T offset) const {
+        return this->add(static_cast<ptrdiff_t>(offset));
+    }
+
+    RVA& operator+=(ptrdiff_t offset) {
+        value += offset;
+        return *this;
+    }
+
+    RVA sub(ptrdiff_t offset) const {
+        return RVA(value - offset);
+    }
+
+    ptrdiff_t sub(RVA other) const {
+        return static_cast<ptrdiff_t>(value - other.value);
+    }
+
+    template <std::integral T>
+    RVA operator-(T offset) const {
+        return this->sub(static_cast<ptrdiff_t>(offset));
+    }
+
+    RVA& operator-=(ptrdiff_t offset) {
+        value -= offset;
+        return *this;
+    }
+
+    /// Returns the signed distance between two rvas
+    ptrdiff_t operator-(RVA other) const {
+        return static_cast<ptrdiff_t>(value - other.value);
+    }
+
+    /// Resolves this RVA to an absolute address using a base address
+    Address resolve(Address base) const {
+        return base.add(value);
+    }
+
+    /// Returns absolute distance between two rvas
+    uintptr_t distance(RVA other) const {
+        return value > other.value ? value - other.value : other.value - value;
+    }
+
+    bool operator==(RVA other) const {
+        return value == other.value;
+    }
+
+    std::strong_ordering operator<=>(RVA other) const {
+        return value <=> other.value;
+    }
+
+    bool isAlignedTo(size_t alignment) const {
+        return (value % alignment) == 0;
+    }
+
+    /// Returns if the given rva is within the range [low, high)
+    static bool within(RVA address, RVA low, RVA high) {
+        return address >= low && address < high;
+    }
+};
+
+inline Address Address::resolve(RVA rva) const {
+    return this->add(rva);
+}
 
 /// Represents an address range represented as [low, high), used to represent memory / image ranges
 struct AddressRange {
