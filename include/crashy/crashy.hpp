@@ -30,7 +30,7 @@
 #ifdef CRASHY_IS_ANDROID
 # include "builtin/android/AndroidAbortClassifier.hpp"
 #elif defined(CRASHY_IS_MACOS)
-# include "builtin/apple/AtosSymbolizer.hpp"
+# include "builtin/macos/AtosSymbolizer.hpp"
 #elif defined(CRASHY_IS_IOS)
 // nothing
 #elif defined(CRASHY_IS_WINDOWS)

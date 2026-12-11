@@ -102,6 +102,7 @@ struct PEModule::Impl {
     void initialize() {
         m_demangler.setOptions(DemanglerOptions {
             .isClass = false,
+            .brief = true,
         });
 
         // get a strong reference to the module

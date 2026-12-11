@@ -246,7 +246,7 @@ void AppleBackend::triggerCrash(UserException info) {
 
 void AppleBackend::fallbackSink(const CrashReport& report) {
     static auto log = os_log_create("crashy", "fallback-sink");
-    os_log_with_type(log, OS_LOG_TYPE_ERROR, "crashy: no sinks registered, printing report to logcat");
+    os_log_with_type(log, OS_LOG_TYPE_ERROR, "crashy: no sinks registered, printing report to os_log");
     auto text = report.toString();
     for (auto line : asp::iter::lines(text)) {
         std::string str{line};

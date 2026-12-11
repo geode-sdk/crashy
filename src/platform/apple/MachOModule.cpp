@@ -1,6 +1,5 @@
 #include <crashy/module/MachOModule.hpp>
 #include <crashy/util/Memory.hpp>
-#include <asp/ptr/BoxedString.hpp>
 #include <util/ModuleCache.hpp>
 #include <asp/iter.hpp>
 
