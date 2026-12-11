@@ -36,9 +36,19 @@ struct PEExport {
 };
 
 struct PEImport {
-    /// Relative offset to the name of the import string from the base
-    RVA nameRva;
-    // TODO
+    /// The name of the DLL that this symbol is imported from. Cannot be empty.
+    std::string_view dllName;
+    /// The name of the symbol. Can only be empty when imported by ordinal.
+    std::string_view symbolName;
+    /// RVA of this slot in the ILT
+    RVA iltRva;
+    /// RVA of this slot in the IAT
+    RVA iatRva;
+    /// The ordinal of the imported function, if imported by ordinal. 0 if not available.
+    uint16_t ordinal = 0;
+    /// Whether this symbol is imported by ordinal. If `true` then ordinal must be nonzero.
+    /// If `false`, then `symbolName` must be non-empty.
+    bool importedByOrdinal = false;
 };
 
 struct GetExportOptions {
@@ -54,6 +64,14 @@ struct GetImportOptions {
 struct PESectionIterator : asp::iter::Iter<PESectionIterator, PESection> {
     PESectionIterator(PEModule& module) : m_module(module) {}
     std::optional<PESection> next();
+private:
+    PEModule& m_module;
+    size_t m_idx = 0;
+};
+
+struct PEImportIterator : asp::iter::Iter<PEImportIterator, PEImport> {
+    PEImportIterator(PEModule& module) : m_module(module) {}
+    std::optional<PEImport> next();
 private:
     PEModule& m_module;
     size_t m_idx = 0;
@@ -133,6 +151,14 @@ inline std::optional<PESection> PESectionIterator::next() {
     }
 
     return m_module.getSectionByIndex(m_idx++);
+}
+
+inline std::optional<PEImport> PEImportIterator::next() {
+    if (m_idx >= m_module.getImportCount()) {
+        return std::nullopt;
+    }
+
+    return m_module.getImportByIndex(m_idx++);
 }
 
 }

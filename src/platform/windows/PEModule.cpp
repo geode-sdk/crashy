@@ -56,20 +56,26 @@ struct Export {
 };
 
 struct Import {
-    RVA nameRva;
-    // TODO
+    std::string_view dllName;
+    std::string_view name;
+    RVA iltRva;
+    RVA iatRva;
+    uint16_t ordinal = 0;
+    bool importedByOrdinal = false;
 };
 
 struct PEModule::Impl {
     Address m_base;
     size_t m_size = 0;
     std::vector<Section> m_sections;
-    std::vector<Export> m_exports;
-    std::vector<Import> m_imports;
     std::unordered_map<RVA, Export*> m_cachedMidFuncRvas;
     Demangler m_demangler;
     bool m_initSuccessful = false;
+    bool m_exportsInit = false;
+    bool m_importsInit = false;
     bool m_hasReference = false;
+
+    Impl(Address base) : m_base(base) {}
 
     ~Impl() {
         this->dropReference();
@@ -77,6 +83,20 @@ struct PEModule::Impl {
 
     Address absolute(RVA rva) {
         return m_base.add(rva);
+    }
+
+    IMAGE_NT_HEADERS* ntHeader() {
+        return m_base.add(m_base.ptr<IMAGE_DOS_HEADER>()->e_lfanew).ptr<IMAGE_NT_HEADERS>();
+    }
+
+    std::vector<Export>& exports() {
+        this->parseExports();
+        return m_exports;
+    }
+
+    std::vector<Import>& imports() {
+        this->parseImports();
+        return m_imports;
     }
 
     void initialize() {
@@ -99,8 +119,6 @@ struct PEModule::Impl {
         m_size = ntHeader->OptionalHeader.SizeOfImage;
 
         this->parseSections(ntHeader);
-        this->parseExports(ntHeader);
-        this->parseImports(ntHeader);
 
         m_initSuccessful = true;
     }
@@ -116,7 +134,7 @@ struct PEModule::Impl {
 
             m_sections.push_back(Section {
                 .header = section,
-                .range = RVARange{section->VirtualAddress, vsize},
+                .range = RVARange{section->VirtualAddress, section->VirtualAddress + vsize},
                 .name = std::string{name, strnlen(name, sizeof(section->Name))},
                 .executable = (section->Characteristics & IMAGE_SCN_MEM_EXECUTE) != 0,
             });
@@ -125,8 +143,11 @@ struct PEModule::Impl {
         std::ranges::sort(m_sections, std::less{});
     }
 
-    void parseExports(IMAGE_NT_HEADERS* ntHeader) {
-        auto& exportDir = ntHeader->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
+    void parseExports() {
+        if (m_exportsInit) return;
+        m_exportsInit = true;
+
+        auto& exportDir = ntHeader()->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
         if (exportDir.Size == 0) return;
 
         auto exports = m_base.add(exportDir.VirtualAddress).ptr<IMAGE_EXPORT_DIRECTORY>();
@@ -165,8 +186,38 @@ struct PEModule::Impl {
         std::ranges::sort(m_exports, std::less{});
     }
 
-    void parseImports(IMAGE_NT_HEADERS* ntHeader) {
+    void parseImports() {
+        if (m_importsInit) return;
+        m_importsInit = true;
 
+        auto& importDir = ntHeader()->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+        if (importDir.Size == 0) return;
+
+        auto imp = m_base.add(importDir.VirtualAddress).ptr<IMAGE_IMPORT_DESCRIPTOR>();
+        for (; imp->Name; imp++) {
+            auto iltBase = imp->OriginalFirstThunk ?: imp->FirstThunk;
+            auto ilt = m_base.add(iltBase).ptr<IMAGE_THUNK_DATA>();
+            auto dllName = m_base.add(imp->Name).ptr<const char>();
+
+            for (size_t i = 0; ilt[i].u1.AddressOfData; i++) {
+                Import import{};
+                import.dllName = dllName;
+                import.iltRva = RVA{iltBase + i * sizeof(IMAGE_THUNK_DATA)};
+                import.iatRva = RVA{imp->FirstThunk + i * sizeof(IMAGE_THUNK_DATA)};
+
+                auto u = ilt[i].u1;
+                if (u.Ordinal & IMAGE_ORDINAL_FLAG) {
+                    import.importedByOrdinal = true;
+                    import.ordinal = uint16_t(u.Ordinal & 0xFFFF);
+                } else {
+                    // imported by name
+                    auto* ibn = m_base.add(u.AddressOfData).ptr<IMAGE_IMPORT_BY_NAME>();
+                    import.name = ibn->Name;
+                }
+
+                m_imports.push_back(std::move(import));
+            }
+        }
     }
 
     bool acquireReference() {
@@ -191,7 +242,7 @@ struct PEModule::Impl {
 
     // Binary search to find export starting at exact RVA
     Export* findFunctionByRva(RVA rva) {
-        auto it = std::ranges::lower_bound(m_exports, rva, std::less{}, &Export::functionRva);
+        auto it = std::ranges::lower_bound(this->exports(), rva, std::less{}, &Export::functionRva);
         if (it == m_exports.end() || it->functionRva != rva) {
             return nullptr;
         }
@@ -239,10 +290,13 @@ struct PEModule::Impl {
         if (!imp) return std::nullopt;
 
         PEImport result {
-            .nameRva = imp->nameRva,
+            .dllName = imp->dllName,
+            .symbolName = imp->name,
+            .iltRva = imp->iltRva,
+            .iatRva = imp->iatRva,
+            .ordinal = imp->ordinal,
+            .importedByOrdinal = imp->importedByOrdinal,
         };
-
-        // TODO
 
         return result;
     }
@@ -256,6 +310,10 @@ struct PEModule::Impl {
             .executable = section->executable,
         };
     }
+
+private:
+    std::vector<Export> m_exports;
+    std::vector<Import> m_imports;
 };
 
 // boy here we go
@@ -312,6 +370,7 @@ static size_t tryFindFunctionBounds(Address start, size_t limit) {
 #endif
 
 Export* PEModule::Impl::findFunctionByRvaInside(RVA rva) {
+    this->parseExports();
     auto cacheIt = m_cachedMidFuncRvas.find(rva);
     if (cacheIt != m_cachedMidFuncRvas.end()) {
         // already looked this one up before, return cached result
@@ -399,12 +458,13 @@ bool PEModule::valid() const {
 }
 
 size_t PEModule::getExportCount() const {
-    return m_impl->m_exports.size();
+    return m_impl->exports().size();
 }
 
 std::optional<PEExport> PEModule::getExportByIndex(size_t index, const GetExportOptions& options) {
-    if (index >= m_impl->m_exports.size()) return std::nullopt;
-    return m_impl->convertExport(&m_impl->m_exports[index], options);
+    m_impl->parseExports();
+    if (index >= m_impl->exports().size()) return std::nullopt;
+    return m_impl->convertExport(&m_impl->exports()[index], options);
 }
 
 std::optional<PEExport> PEModule::getExportByRva(RVA rva, const GetExportOptions& options) {
@@ -418,12 +478,14 @@ std::optional<PEExport> PEModule::getExportByRvaInside(RVA rva, const GetExportO
 }
 
 size_t PEModule::getImportCount() const {
-    return m_impl->m_imports.size();
+    m_impl->parseImports();
+    return m_impl->imports().size();
 }
 
 std::optional<PEImport> PEModule::getImportByIndex(size_t index, const GetImportOptions& options) {
-    if (index >= m_impl->m_imports.size()) return std::nullopt;
-    return m_impl->convertImport(&m_impl->m_imports[index], options);
+    m_impl->parseImports();
+    if (index >= m_impl->imports().size()) return std::nullopt;
+    return m_impl->convertImport(&m_impl->imports()[index], options);
 }
 
 size_t PEModule::getSectionCount() const {
