@@ -69,6 +69,13 @@ struct Disassembler {
 
     /// formats raw instruction bytes
     virtual std::string formatRawInstruction(const RawInstruction& raw) = 0;
+
+    void setContext(const CrashContext* ctx) {
+        m_ctx = ctx;
+    }
+
+protected:
+    const CrashContext* m_ctx = nullptr;
 };
 
 }

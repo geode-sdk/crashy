@@ -27,6 +27,8 @@ DisasmProvider::DisasmProvider(DisasmOptions&& options) : m_impl(std::make_uniqu
 DisasmProvider::~DisasmProvider() = default;
 
 void DisasmProvider::provide(CrashContext& ctx, ReportBuilder& report) {
+    m_impl->setContext(&ctx);
+
     auto address = ctx.exception.instructionAddress;
     auto result = m_impl->disassembleWindow(address, m_impl->m_options.instructionsBefore, m_impl->m_options.instructionsAfter);
     if (!result) {

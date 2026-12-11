@@ -144,3 +144,4 @@ crashy utilizes the following technologies for crash handling:
 * Minimal mode should still write to some sink (file sink?) so report isnt lost? Or allow user sinks but that's riskier
 * automated testing?
 * stack overflow on android catches but shows up as access violation, might be a hwasan only thing so verify
+* full heapless support, `hf` module with heapless st ructs

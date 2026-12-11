@@ -16,6 +16,10 @@ struct X64Disassembler : Disassembler {
     X64Disassembler() {
         ZydisFormatterInit(&m_formatter, ZYDIS_FORMATTER_STYLE_INTEL);
         ZydisDecoderInit(&m_dec, ZYDIS_MACHINE_MODE_LONG_64, ZYDIS_STACK_WIDTH_64);
+
+        auto hook = (const void*)&X64Disassembler::formatAddressAbsHook;
+        ZydisFormatterSetHook(&m_formatter, ZYDIS_FORMATTER_FUNC_PRINT_ADDRESS_ABS, &hook);
+        m_origFormatAddressAbs = (ZydisFormatterFunc)hook;
     }
 
     std::optional<RawInstruction> readRawInstruction(Address address, size_t maxRead = MAX_INSTRUCTION_SIZE) override {
@@ -59,7 +63,7 @@ struct X64Disassembler : Disassembler {
             return makeRaw(pos, raw, inst.length);
         }
 
-        char text[256];
+        char text[512];
         if (ZYAN_FAILED(ZydisFormatterFormatInstruction(
             &m_formatter,
             &inst,
@@ -68,7 +72,7 @@ struct X64Disassembler : Disassembler {
             text,
             sizeof(text),
             pos,
-            nullptr
+            this
         ))) {
             return makeRaw(pos, raw, inst.length);
         }
@@ -158,6 +162,7 @@ private:
     std::unordered_map<Address, size_t> m_instructionLengths;
     ZydisFormatter m_formatter;
     ZydisDecoder m_dec;
+    ZydisFormatterFunc m_origFormatAddressAbs;
 
     std::deque<Instruction> decodeNInstructionsBetween(Address start, Address end, size_t limit, bool dry = false) {
         std::deque<Instruction> out;
@@ -220,6 +225,31 @@ private:
         }
 
         return std::nullopt;
+    }
+
+    static ZyanStatus formatAddressAbsHook(
+        const ZydisFormatter* fmt, ZydisFormatterBuffer* buf, ZydisFormatterContext* zctx
+    ) {
+        auto* self = static_cast<X64Disassembler*>(zctx->user_data);
+        auto crashContext = self->m_ctx;
+        if (!crashContext) {
+            return self->m_origFormatAddressAbs(fmt, buf, zctx);
+        }
+
+        // Format an absolute address in an instruction (e.g.) call 0x12345678 to use custom images / symbols
+        // TODO: in the future we may want to use symbols, but it requires some extra work. right now just do image + offset
+        ZyanU64 abs = 0;
+        if (ZYAN_FAILED(ZydisCalcAbsoluteAddress(zctx->instruction, zctx->operand, zctx->runtime_address, &abs))) {
+            return self->m_origFormatAddressAbs(fmt, buf, zctx);
+        }
+
+        auto formatted = crashContext->prettyAddress(abs);
+        ZYAN_CHECK(ZydisFormatterBufferAppend(buf, ZYDIS_TOKEN_ADDRESS_ABS));
+        ZyanString* str;
+        ZYAN_CHECK(ZydisFormatterBufferGetString(buf, &str));
+        ZyanStringView view;
+        ZYAN_CHECK(ZyanStringViewInsideBufferEx(&view, formatted.c_str(), formatted.size()));
+        return ZyanStringAppend(str, &view);
     }
 
     Instruction makeRaw(Address address, const RawInstruction& raw, uint8_t size) {
