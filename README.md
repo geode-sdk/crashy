@@ -145,3 +145,6 @@ crashy utilizes the following technologies for crash handling:
 * automated testing?
 * stack overflow on android catches but shows up as access violation, might be a hwasan only thing so verify
 * full heapless support, `hf` module with heapless st ructs
+* `StringBuffer` like thing for more efficient formatting
+* sinks that are safe in minimal mode
+* path sanitizer extension

@@ -106,9 +106,7 @@ struct PEModule::Impl {
         });
 
         // get a strong reference to the module
-        if (!this->acquireReference()) {
-            return;
-        }
+        this->acquireReference();
 
         auto header = safeRead(m_base.ptr<IMAGE_DOS_HEADER>());
         if (!header) return;
@@ -221,17 +219,16 @@ struct PEModule::Impl {
         }
     }
 
-    bool acquireReference() {
-        if (m_hasReference) return true;
+    void acquireReference() {
+        if (m_hasReference) return;
 
         HMODULE h;
         if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)m_base.value, &h)) {
             // failed
-            return false;
+            return;
         }
 
         m_hasReference = true;
-        return true;
     }
 
     void dropReference() {
