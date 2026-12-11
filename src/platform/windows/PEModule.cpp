@@ -440,8 +440,14 @@ std::optional<PESection> PEModule::getSectionByRva(RVA rva) {
     return m_impl->convertSection(s);
 }
 
+static std::optional<PEModule> getValidModule(Address base) {
+    auto module = g_cache.get(base);
+    if (!module.valid()) return std::nullopt;
+    return module;
+}
+
 std::optional<PEModule> getPEModule(Address base) {
-    return g_cache.get(base);
+    return getValidModule(base);
 }
 
 std::optional<PEModule> getPEModuleContaining(Address base) {
@@ -449,17 +455,17 @@ std::optional<PEModule> getPEModuleContaining(Address base) {
     auto pc = RtlPcToFileHeader(base.ptr(), &dummy);
     if (!pc) return std::nullopt;
 
-    return g_cache.get(Address{pc});
+    return getValidModule(Address{pc});
 }
 
 std::optional<PEModule> getPEModuleByName(const char* name) {
     HMODULE h = GetModuleHandleA(name);
-    return h ? std::optional{g_cache.get(Address{h})} : std::nullopt;
+    return h ? getValidModule(Address{h}) : std::nullopt;
 }
 
 std::optional<PEModule> getPEModuleByName(const wchar_t* name) {
     HMODULE h = GetModuleHandleW(name);
-    return h ? std::optional{g_cache.get(Address{h})} : std::nullopt;
+    return h ? getValidModule(Address{h}) : std::nullopt;
 }
 
 }

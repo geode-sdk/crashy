@@ -337,8 +337,14 @@ std::span<const RVA> MachOModule::getFunctionStarts() const {
     return m_impl->functionStarts;
 }
 
+static std::optional<MachOModule> getValidModule(Address base) {
+    auto module = g_cache.get(base);
+    if (!module.valid()) return std::nullopt;
+    return module;
+}
+
 std::optional<MachOModule> getMachOModule(Address base) {
-    return g_cache.get(base);
+    return getValidModule(base);
 }
 
 std::optional<MachOModule> getMachOModuleContaining(Address addr) {
@@ -348,7 +354,7 @@ std::optional<MachOModule> getMachOModuleContaining(Address addr) {
     }
 
     Address base{info.dli_fbase};
-    return getMachOModule(base);
+    return getValidModule(base);
 }
 
 }
