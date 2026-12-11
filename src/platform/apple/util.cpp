@@ -20,25 +20,6 @@ bool safeRead(Address address, void* buf, size_t bufSize) noexcept {
     return kr == KERN_SUCCESS && out == bufSize;
 }
 
-static bool isCodeSection(const MachOSection& section) {
-    if ((section.flags & SECTION_TYPE) != S_REGULAR) {
-        // __stubs
-        return false;
-    }
-
-    if (!(section.flags & (S_ATTR_PURE_INSTRUCTIONS | S_ATTR_SOME_INSTRUCTIONS))) {
-        // __const, __unwind_info, etc.
-        return false;
-    }
-
-    if (section.flags & S_ATTR_DEBUG) {
-        // debug data
-        return false;
-    }
-
-    return true;
-}
-
 std::optional<Address> findFunctionStart(Address instruction, const Image* hintImage) {
     std::optional<MachOModule> module;
 
@@ -60,9 +41,12 @@ std::optional<Address> findFunctionStart(Address instruction, const Image* hintI
 
     RVA funcStart = *(--it);
 
-    // if this isn't a part of real executable code, ignore it
-    auto section = module->getSectionByRVA(funcStart);
-    if (!section || !isCodeSection(*section)) return std::nullopt;
+    // if this isn't the same section, then it's not a valid function start
+    auto targetSection = module->getSectionByRVA(relativeAddress);
+    auto startSection = module->getSectionByRVA(funcStart);
+    if (!targetSection || !startSection || *targetSection != *startSection) {
+        return std::nullopt;
+    }
 
     return module->base().add(funcStart);
 }

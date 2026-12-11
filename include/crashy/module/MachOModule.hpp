@@ -27,6 +27,10 @@ struct MachOSection {
     bool contains(RVA rva) const {
         return range.contains(rva);
     }
+
+    bool operator==(const MachOSection& other) const {
+        return range == other.range;
+    }
 };
 
 /// Represents a single segment in a MachO module, which may contain multiple sections.
@@ -37,7 +41,6 @@ struct MachOSegment {
     uint64_t fileOffset;
     /// How many sections are in this segment
     size_t sections;
-
 
     /// Returns the absolute address where this section begins. For RVA use `range.low`.
     Address start(MachOModule& module) const;
@@ -50,6 +53,10 @@ struct MachOSegment {
 
     bool contains(RVA rva) const {
         return range.contains(rva);
+    }
+
+    bool operator==(const MachOSegment& other) const {
+        return range == other.range;
     }
 };
 
