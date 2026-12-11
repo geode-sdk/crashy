@@ -122,6 +122,10 @@ struct CRASHY_DLL PEModule {
     std::optional<PEExport> getExportByRva(RVA rva, const GetExportOptions& options = {});
     /// Gets the export by an RVA that may be somewhere inside the function. This is far less precise and may return false positives.
     std::optional<PEExport> getExportByRvaInside(RVA rva, const GetExportOptions& options = {});
+    /// Returns an iterator over all exports in this module. Exports are sorted by address ascending.
+    PEExportIterator exports() {
+        return PEExportIterator(*this);
+    }
 
     size_t getImportCount() const;
     /// Gets the import by its index. Imports are sorted by address ascending.
