@@ -83,13 +83,15 @@ struct CRASHY_DLL MachOModule {
     std::optional<MachOSegment> getSegmentByName(std::string_view name);
 
     /// Get the section inside the given segment at the given index. Sections are sorted by their address ascending.
-    std::optional<MachOSection> getSectionByIndex(MachOSegment& segment, size_t index);
+    std::optional<MachOSection> getSectionByIndex(const MachOSegment& segment, size_t index);
     /// Gets the section that contains the given RVA. Returns nullopt if no section contains this RVA.
     std::optional<MachOSection> getSectionByRVA(RVA rva);
     /// Gets the section with the given name. Returns nullopt if no section has this name.
     std::optional<MachOSection> getSectionByName(std::string_view name);
+    /// Gets the segment with the given name, and then a section with the given name. Returns nullopt if failed to find.
+    std::optional<MachOSection> getSectionByName(std::string_view segmentName, std::string_view sectionName);
 
-    /// Returns a list of starts of functions in the binary, relative to text section start.
+    /// Returns a list of starts of functions in the binary, relative to the image base.
     std::span<const RVA> getFunctionStarts() const;
 
 private:
@@ -97,7 +99,7 @@ private:
     std::shared_ptr<Impl> m_impl;
 };
 
-/// Returns a parsed MachO module that is currently mapMachOd to this base address.
+/// Returns a parsed MachO module that is currently mapped to this base address.
 /// If `base` does not represent a valid base address, returns nullopt.
 ///
 /// This utilizes internal cache, and is not thread-safe. Calling this function multiple times

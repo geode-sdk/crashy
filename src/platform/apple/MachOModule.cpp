@@ -42,6 +42,7 @@ struct Section {
 struct Segment {
     RVARange range;
     uint64_t fileOffset;
+    uint64_t fileSize;
     std::string name;
     std::vector<Section> sections;
 
@@ -53,11 +54,16 @@ struct Segment {
 struct MachOModule::Impl {
     Address m_base;
     size_t m_size = 0;
-    Address m_textVMAddr;
+    Address m_textVMBase;
     const linkedit_data_command* m_ldc = nullptr;
     std::vector<Segment> segments;
     std::vector<RVA> functionStarts;
-    bool m_initSuccessful;
+    bool m_initSuccessful = false;
+    void* m_reference = nullptr;
+
+    ~Impl() {
+        this->dropReference();
+    }
 
     Address absolute(RVA rva) {
         return m_base.add(rva);
@@ -65,29 +71,51 @@ struct MachOModule::Impl {
 
     void initialize() {
         auto header = m_base.ptr<const mach_header_64>();
+        auto headerCopy = safeRead(header);
+        if (!headerCopy || headerCopy->magic != MH_MAGIC_64) return;
+
+        // get a strong reference to the module
+        this->acquireReference();
+
+        if (!this->parseTextAddr(header)) return;
+
         this->parseCommands(header);
+        if (segments.empty()) return;
+
+        // initialize size
+        auto& lastSeg = segments.back();
+        m_size = lastSeg.range.high;
+
+        m_initSuccessful = true;
     }
 
     void parseCommands(const mach_header_64* header) {
         auto cmd = reinterpret_cast<const load_command*>(header + 1);
         for (uint32_t i = 0; i < header->ncmds; i++) {
+            auto next = reinterpret_cast<const struct load_command*>((const char*)cmd + cmd->cmdsize);
+
             if (cmd->cmd == LC_SEGMENT_64) {
-                Segment segment{};
-
                 auto seg = reinterpret_cast<const segment_command_64*>(cmd);
-                segment.range = RVARange(seg->vmaddr, seg->vmaddr + seg->vmsize);
-                segment.name = std::string{seg->segname, strnlen(seg->segname, sizeof(seg->segname))};
-                segment.fileOffset = seg->fileoff;
-
-                if (segment.name == SEG_TEXT) {
-                    m_textVMAddr = seg->vmaddr;
+                auto segName = std::string_view{seg->segname, strnlen(seg->segname, sizeof(seg->segname))};
+                RVA segStart = Address{seg->vmaddr}.sub(m_textVMBase);
+                if (segName == SEG_PAGEZERO) {
+                    cmd = next;
+                    continue;
                 }
+
+                Segment segment{};
+                segment.range = RVARange(segStart, segStart + seg->vmsize);
+                segment.name = segName;
+                segment.fileOffset = seg->fileoff;
+                segment.fileSize = seg->filesize;
 
                 auto sects = reinterpret_cast<const section_64*>(seg + 1);
                 for (uint32_t j = 0; j < seg->nsects; j++) {
                     auto& sect = sects[j];
+                    RVA sectStart = Address{sect.addr}.sub(m_textVMBase);
+
                     segment.sections.push_back(Section {
-                        .range = RVARange(sect.addr, sect.addr + sect.size),
+                        .range = RVARange(sectStart, sectStart + sect.size),
                         .name = std::string{sect.sectname, strnlen(sect.sectname, sizeof(sect.sectname))},
                         .flags = sect.flags,
                     });
@@ -99,10 +127,29 @@ struct MachOModule::Impl {
                 m_ldc = reinterpret_cast<const linkedit_data_command*>(cmd);
             }
 
-            cmd = reinterpret_cast<const struct load_command*>((const char*)cmd + cmd->cmdsize);
+            cmd = next;
         }
 
         std::ranges::sort(segments, std::less{});
+    }
+
+    bool parseTextAddr(const mach_header_64* header) {
+        auto cmd = reinterpret_cast<const load_command*>(header + 1);
+        for (uint32_t i = 0; i < header->ncmds; i++) {
+            if (cmd->cmd == LC_SEGMENT_64) {
+                auto seg = reinterpret_cast<const segment_command_64*>(cmd);
+                auto name = std::string_view{seg->segname, strnlen(seg->segname, sizeof(seg->segname))};
+
+                if (name == SEG_TEXT) {
+                    m_textVMBase = seg->vmaddr;
+                    return true;
+                }
+            }
+
+            cmd = reinterpret_cast<const struct load_command*>((const char*)cmd + cmd->cmdsize);
+        }
+
+        return false;
     }
 
     void parseFunctionStarts() {
@@ -111,11 +158,10 @@ struct MachOModule::Impl {
         auto seg = this->findSegmentByName(SEG_LINKEDIT);
         if (!seg || !m_ldc) return;
 
-        auto header = m_base.ptr<const mach_header_64>();
+        uint64_t rel = m_ldc->dataoff - seg->fileOffset;
 
-        uintptr_t slide = reinterpret_cast<uintptr_t>(header) - m_textVMAddr;
-        const uint8_t* p = reinterpret_cast<const uint8_t*>(seg->range.low + slide + (m_ldc->dataoff - seg->fileOffset));
-        const uint8_t* end = p + m_ldc->datasize;
+        auto* p = m_base.add(seg->range.low + rel).ptr<const uint8_t>();
+        auto* end = p + m_ldc->datasize;
 
         uintptr_t currentOffset = 0;
         while (p < end && *p) {
@@ -124,6 +170,24 @@ struct MachOModule::Impl {
             currentOffset += delta;
             functionStarts.push_back(currentOffset);
         }
+    }
+
+    void acquireReference() {
+        if (m_reference) return;
+
+        Dl_info info{};
+        if (!dladdr(m_base.ptr(), &info) || !info.dli_fbase) {
+            return;
+        }
+
+        m_reference = dlopen(info.dli_fname, RTLD_NOLOAD | RTLD_LAZY | RTLD_LOCAL);
+    }
+
+    void dropReference() {
+        if (!m_reference) return;
+
+        dlclose(m_reference);
+        m_reference = nullptr;
     }
 
     Segment* findSegmentByName(std::string_view name) {
@@ -177,6 +241,15 @@ struct MachOModule::Impl {
             .flatMap([](Segment& seg) { return asp::iter::from(seg.sections); })
             .map([](Section& sect) { return &sect; })
             .find([name](Section* sect) { return sect->name == name; })
+            .value_or(nullptr);
+    }
+
+    Section* findSectionByName(std::string_view segmentName, std::string_view sectionName) {
+        return asp::iter::from(segments)
+            .filter([&](Segment& seg) { return seg.name == segmentName; })
+            .flatMap([](Segment& seg) { return asp::iter::from(seg.sections); })
+            .map([](Section& sect) { return &sect; })
+            .find([&](Section* sect) { return sect->name == sectionName; })
             .value_or(nullptr);
     }
 
@@ -237,7 +310,7 @@ std::optional<MachOSegment> MachOModule::getSegmentByName(std::string_view name)
     return m_impl->convertSegment(s);
 }
 
-std::optional<MachOSection> MachOModule::getSectionByIndex(MachOSegment& segment, size_t index) {
+std::optional<MachOSection> MachOModule::getSectionByIndex(const MachOSegment& segment, size_t index) {
     auto* s = m_impl->findSegmentByRVA(segment.range.low);
     if (!s || index >= s->sections.size()) return std::nullopt;
 
@@ -251,6 +324,11 @@ std::optional<MachOSection> MachOModule::getSectionByRVA(RVA rva) {
 
 std::optional<MachOSection> MachOModule::getSectionByName(std::string_view name) {
     auto* s = m_impl->findSectionByName(name);
+    return m_impl->convertSection(s);
+}
+
+std::optional<MachOSection> MachOModule::getSectionByName(std::string_view segmentName, std::string_view sectionName) {
+    auto* s = m_impl->findSectionByName(segmentName, sectionName);
     return m_impl->convertSection(s);
 }
 
