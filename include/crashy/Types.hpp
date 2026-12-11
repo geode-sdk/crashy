@@ -55,8 +55,8 @@ struct CRASHY_DLL Image {
     /// Checks if the image contains the given absolute memory address
     bool contains(Address address) const;
 
-    /// Converts an Address to a relative offset from the base. If not contained, returns the absolute address.
-    Address relative(Address address) const;
+    /// Converts an Address to a relative offset from the base. If not contained, returns 0.
+    RVA relative(Address address) const;
 
     /// Returns an AddressRange representing this image
     AddressRange range() const {
@@ -89,7 +89,7 @@ struct CRASHY_DLL StackFrame {
     void* userData = nullptr;
 
     /// Returns the offset of the instruction pointer from the base of the image.
-    /// If the image is unknown, returns the absolute address.
+    /// If the image is unknown, returns 0.
     RVA imageOffset() const;
 
     /// Formats the stack frame into a neat string format

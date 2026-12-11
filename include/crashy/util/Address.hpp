@@ -8,63 +8,100 @@
 namespace crashy {
 
 struct RVA;
+struct Address;
 
-/// Represents an opaque memory address, is a unified replacement to uintptr_t and void*
-struct Address {
-    uintptr_t value = 0;
+template <typename D, typename T>
+struct Integer {
+    T value = 0;
 
-    Address() = default;
-    Address(uintptr_t value) : value(value) {}
-    Address(const void* ptr) : value((uintptr_t)ptr) {}
-    Address(std::nullptr_t) : value(0) {}
+    Integer() = default;
+    Integer(T value) : value(value) {}
 
     explicit operator bool() const {
         return value != 0;
     }
 
-    operator uintptr_t() const {
+    operator T() const {
         return value;
     }
 
-    operator const void*() const {
-        return (const void*)value;
+    D add(ptrdiff_t offset) const {
+        return D(value + offset);
     }
 
-    Address add(ptrdiff_t offset) const {
-        return Address(value + offset);
-    }
-
-    template <std::integral T>
-    Address operator+(T offset) const {
+    template <std::integral Y>
+    D operator+(Y offset) const {
         return this->add(static_cast<ptrdiff_t>(offset));
     }
 
-    Address& operator+=(ptrdiff_t offset) {
-        value += offset;
-        return *this;
+    D& operator+=(this D& self, ptrdiff_t offset) {
+        self.value += offset;
+        return self;
     }
 
-    Address sub(ptrdiff_t offset) const {
-        return Address(value - offset);
+    D sub(ptrdiff_t offset) const {
+        return D(value - offset);
     }
 
-    ptrdiff_t sub(Address other) const {
+    ptrdiff_t sub(D other) const {
         return static_cast<ptrdiff_t>(value - other.value);
     }
 
-    template <std::integral T>
-    Address operator-(T offset) const {
+    template <std::integral Y>
+    D operator-(Y offset) const {
         return this->sub(static_cast<ptrdiff_t>(offset));
     }
 
-    Address& operator-=(ptrdiff_t offset) {
-        value -= offset;
-        return *this;
+    D& operator-=(this D& self, ptrdiff_t offset) {
+        self.value -= offset;
+        return self;
     }
 
-    /// Returns the signed distance between two addresses
-    ptrdiff_t operator-(Address other) const {
+    /// Returns the signed distance between two integers
+    ptrdiff_t operator-(D other) const {
         return static_cast<ptrdiff_t>(value - other.value);
+    }
+
+    /// Returns absolute distance between two integers
+    uintptr_t distance(D other) const {
+        return value > other.value ? value - other.value : other.value - value;
+    }
+
+    bool operator==(this const D& self, const D& other) {
+        return self.value == other.value;
+    }
+
+    template <std::integral Y>
+    bool operator==(this const D& self, Y other) {
+        return self.value == static_cast<T>(other);
+    }
+
+    std::strong_ordering operator<=>(this const D& self, const D& other) {
+        return self.value <=> other.value;
+    }
+
+    template <std::integral Y>
+    std::strong_ordering operator<=>(this const D& self, Y other) {
+        return self.value <=> static_cast<T>(other);
+    }
+
+    bool isAlignedTo(T alignment) const {
+        return (value % alignment) == 0;
+    }
+};
+
+/// Represents an opaque memory address, is a unified replacement to uintptr_t and void*
+struct Address : Integer<Address, uintptr_t> {
+    using Integer::Integer;
+
+    Address(RVA) = delete;
+    Address(const void* ptr) : Integer((uintptr_t)ptr) {}
+    Address(std::nullptr_t) : Integer(0) {}
+
+    operator RVA() = delete;
+
+    operator const void*() const {
+        return (const void*)value;
     }
 
     template <typename T = void>
@@ -73,29 +110,12 @@ struct Address {
     }
 
     template <typename T>
-    T read() const {
+    T& read() const {
         return *(T*)value;
     }
 
     /// Resolves the provided to an absolute address using `this` as a base
     Address resolve(RVA rva) const;
-
-    /// Returns absolute distance between two addresses
-    uintptr_t distance(Address other) const {
-        return value > other.value ? value - other.value : other.value - value;
-    }
-
-    bool operator==(Address other) const {
-        return value == other.value;
-    }
-
-    std::strong_ordering operator<=>(Address other) const {
-        return value <=> other.value;
-    }
-
-    bool isAlignedTo(size_t alignment) const {
-        return (value % alignment) == 0;
-    }
 
     /// Returns if the given address is within the range [low, high)
     static bool within(Address address, Address low, Address high) {
@@ -104,85 +124,21 @@ struct Address {
 };
 
 /// Helper typedef to reduce confusion
-struct RVA {
-    uint64_t value = 0;
+struct RVA : Integer<RVA, uint64_t> {
+    using Integer::Integer;
 
-    RVA() = default;
-    RVA(uint64_t value) : value(value) {}
     RVA(Address) = delete;
 
-    explicit operator bool() const {
-        return value != 0;
-    }
-
-    operator uint64_t() const {
-        return value;
-    }
-
     operator Address() = delete;
-
-    RVA add(ptrdiff_t offset) const {
-        return RVA(value + offset);
-    }
-
-    template <std::integral T>
-    RVA operator+(T offset) const {
-        return this->add(static_cast<ptrdiff_t>(offset));
-    }
-
-    RVA& operator+=(ptrdiff_t offset) {
-        value += offset;
-        return *this;
-    }
-
-    RVA sub(ptrdiff_t offset) const {
-        return RVA(value - offset);
-    }
-
-    ptrdiff_t sub(RVA other) const {
-        return static_cast<ptrdiff_t>(value - other.value);
-    }
-
-    template <std::integral T>
-    RVA operator-(T offset) const {
-        return this->sub(static_cast<ptrdiff_t>(offset));
-    }
-
-    RVA& operator-=(ptrdiff_t offset) {
-        value -= offset;
-        return *this;
-    }
-
-    /// Returns the signed distance between two rvas
-    ptrdiff_t operator-(RVA other) const {
-        return static_cast<ptrdiff_t>(value - other.value);
-    }
 
     /// Resolves this RVA to an absolute address using a base address
     Address resolve(Address base) const {
         return base.add(value);
     }
 
-    /// Returns absolute distance between two rvas
-    uintptr_t distance(RVA other) const {
-        return value > other.value ? value - other.value : other.value - value;
-    }
-
-    bool operator==(RVA other) const {
-        return value == other.value;
-    }
-
-    std::strong_ordering operator<=>(RVA other) const {
-        return value <=> other.value;
-    }
-
-    bool isAlignedTo(size_t alignment) const {
-        return (value % alignment) == 0;
-    }
-
     /// Returns if the given rva is within the range [low, high)
-    static bool within(RVA address, RVA low, RVA high) {
-        return address >= low && address < high;
+    static bool within(RVA rva, RVA low, RVA high) {
+        return rva >= low && rva < high;
     }
 };
 
@@ -252,5 +208,12 @@ template <>
 struct std::hash<crashy::Address> {
     size_t operator()(crashy::Address address) const noexcept {
         return std::hash<uintptr_t>{}(address.value);
+    }
+};
+
+template <>
+struct std::hash<crashy::RVA> {
+    size_t operator()(crashy::RVA address) const noexcept {
+        return std::hash<uint64_t>{}(address.value);
     }
 };

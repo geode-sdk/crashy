@@ -36,20 +36,20 @@ bool Image::contains(Address address) const {
     return address - base < size;
 }
 
-Address Image::relative(Address address) const {
+RVA Image::relative(Address address) const {
     if (this->contains(address)) {
-        return address - base;
+        return RVA(address - base);
     }
 
-    return address;
+    return 0;
 }
 
 RVA StackFrame::imageOffset() const {
     if (image) {
         CRASHY_DEBUG_ASSERT(this->address >= image->base);
-        return address - image->base;
+        return image->relative(address);
     }
-    return address;
+    return 0;
 }
 
 static std::string prettyAddress(Address address, const Image* image, bool alwaysShowAbsolute = false) {
