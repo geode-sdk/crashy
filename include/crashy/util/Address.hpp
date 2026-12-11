@@ -99,7 +99,7 @@ struct Address {
 };
 
 /// Helper typedef to reduce confusion
-using RVA = uint32_t;
+using RVA = uint64_t;
 
 /// Represents an address range represented as [low, high), used to represent memory / image ranges
 struct AddressRange {

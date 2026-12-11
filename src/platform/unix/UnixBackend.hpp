@@ -25,9 +25,6 @@ public:
     void capture(CrashContext& ctx, const RawCrash& raw, CaptureMode mode) override;
     void fallbackSink(const CrashReport& report) override;
 
-    /// Returns 0 on failure
-    Address findImageBaseForAddress(Address address);
-
 protected:
     Pipe m_pipe;
     std::optional<RawCrash> m_currentCrash;

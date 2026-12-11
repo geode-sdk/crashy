@@ -260,15 +260,6 @@ void UnixBackend::fallbackSink(const CrashReport& report) {
     fflush(stderr);
 }
 
-Address UnixBackend::findImageBaseForAddress(Address address) {
-    Dl_info info{};
-    if (!dladdr(address.ptr(), &info) || !info.dli_fbase) {
-        return {};
-    }
-
-    return Address{info.dli_fbase};
-}
-
 void UnixBackend::terminate(CrashContext& ctx) {
     // if this was an abort, call the previous handler, otherwise just exit immediately
     // this means that if other interceptors are active (like hwasan), they will get to handle the crash as well

@@ -4,7 +4,6 @@
 #include <util/debug.hpp>
 #include <pthread.h>
 #include <dlfcn.h>
-#include <mach/mach.h>
 #include <mach-o/dyld_images.h>
 #include <mach-o/dyld.h>
 #include <pthread/stack_np.h>
@@ -254,105 +253,5 @@ void AppleBackend::fallbackSink(const CrashReport& report) {
         os_log_with_type(log, OS_LOG_TYPE_ERROR, "%{public}s", str.c_str());
     }
 }
-
-// fun stuff
-
-static uint64_t decodeULEB128(const uint8_t*& p) {
-    uint64_t result = 0;
-    uint64_t shift = 0;
-    do {
-        result |= (uint64_t(*p & 0x7f) << shift);
-        shift += 7;
-    } while (*p++ & 0x80);
-    return result;
-}
-
-MachOModule const& AppleBackend::getMachModule(Address imageBase) {
-    auto [it, inserted] = m_modules.try_emplace(imageBase);
-    if (inserted) {
-        this->initModule(it->second, imageBase);
-    }
-
-    return it->second;
-}
-
-static bool isCodeSection(const section_64& section) {
-    if ((section.flags & SECTION_TYPE) != S_REGULAR) {
-        // __stubs
-        return false;
-    }
-
-    if (!(section.flags & (S_ATTR_PURE_INSTRUCTIONS | S_ATTR_SOME_INSTRUCTIONS))) {
-        // __const, __unwind_info, etc.
-        return false;
-    }
-
-    if (section.flags & S_ATTR_DEBUG) {
-        // debug data
-        return false;
-    }
-
-    return section.size > 0;
-}
-
-void AppleBackend::initModule(MachOModule& module, Address imageBase) {
-    std::vector<AddressRange> execSections;
-
-    auto header = imageBase.ptr<const mach_header_64>();
-    uintptr_t linkeditAddr = 0;
-    uintptr_t linkeditFileOff = 0;
-    uintptr_t textVMAddr = 0;
-    uint32_t dataOff = 0, dataSize = 0;
-
-    auto cmd = reinterpret_cast<const struct load_command*>(header + 1);
-    for (uint32_t i = 0; i < header->ncmds; i++) {
-        if (cmd->cmd == LC_SEGMENT_64) {
-            auto seg = reinterpret_cast<const struct segment_command_64*>(cmd);
-            if (strcmp(seg->segname, SEG_LINKEDIT) == 0) {
-                linkeditAddr = seg->vmaddr;
-                linkeditFileOff = seg->fileoff;
-            } else if (strcmp(seg->segname, SEG_TEXT) == 0) {
-                textVMAddr = seg->vmaddr;
-            }
-
-            auto sects = reinterpret_cast<const struct section_64*>(seg + 1);
-            for (uint32_t j = 0; j < seg->nsects; j++) {
-                auto& sect = sects[j];
-                if (!isCodeSection(sect)) continue;
-
-                execSections.push_back(AddressRange(sect.addr, sect.size));
-            }
-        } else if (cmd->cmd == LC_FUNCTION_STARTS) {
-            auto ldc = reinterpret_cast<const struct linkedit_data_command*>(cmd);
-            dataOff = ldc->dataoff;
-            dataSize = ldc->datasize;
-        }
-        cmd = reinterpret_cast<const struct load_command*>((const char*)cmd + cmd->cmdsize);
-    }
-
-    for (auto& range : execSections) {
-        module.m_executableSections.push_back(RVARange(
-            range.low - textVMAddr,
-            range.high - textVMAddr
-        ));
-    }
-
-    std::ranges::sort(module.m_executableSections, {}, &RVARange::low);
-
-    if (!linkeditAddr || !dataOff) return;
-
-    uintptr_t slide = reinterpret_cast<uintptr_t>(header) - textVMAddr;
-    const uint8_t* p = reinterpret_cast<const uint8_t*>(linkeditAddr + slide + (dataOff - linkeditFileOff));
-    const uint8_t* end = p + dataSize;
-
-    uintptr_t currentOffset = 0;
-    while (p < end && *p) {
-        uint64_t delta = decodeULEB128(p);
-        if (delta == 0) break;
-        currentOffset += delta;
-        module.m_functionStarts.push_back(currentOffset);
-    }
-}
-
 
 }
