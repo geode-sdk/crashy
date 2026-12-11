@@ -44,6 +44,7 @@ protected:
     void captureThreadName(CrashContext& ctx, const RawCrash& rawCrash) override;
     void captureRegisters(CrashContext& ctx, const ucontext_t& context) override;
     void captureImages(CrashContext& ctx) override;
+    void fallbackSink(const CrashReport& report) override;
 
     ExceptionKind signalToExceptionKind(int signal, siginfo_t* info, ucontext_t* context) override;
     void triggerCrash(UserException info) override;

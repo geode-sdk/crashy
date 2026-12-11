@@ -8,6 +8,7 @@
 #include <mach-o/dyld_images.h>
 #include <mach-o/dyld.h>
 #include <pthread/stack_np.h>
+#include <os/log.h>
 
 namespace crashy {
 
@@ -242,6 +243,16 @@ void AppleBackend::triggerCrash(UserException info) {
 
     // do a regular abort on failure
     std::abort();
+}
+
+void AppleBackend::fallbackSink(const CrashReport& report) {
+    static auto log = os_log_create("crashy", "fallback-sink");
+    os_log_with_type(log, OS_LOG_TYPE_ERROR, "crashy: no sinks registered, printing report to logcat");
+    auto text = report.toString();
+    for (auto line : asp::iter::lines(text)) {
+        std::string str{line};
+        os_log_with_type(log, OS_LOG_TYPE_ERROR, "%{public}s", str.c_str());
+    }
 }
 
 // fun stuff
