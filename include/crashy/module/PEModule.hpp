@@ -31,7 +31,9 @@ struct PEExport {
     RVA functionRva;
     /// Relative offset to the raw symbol string from the base, or 0 if not available
     RVA symbolRva;
-    /// Resolved & demangled symbol, if available and enabled.
+    /// Pointer to the raw symbol string, if available
+    std::string_view rawSymbol;
+    /// Resolved & demangled symbol, if available and resolution is enabled
     std::string_view symbol;
 };
 
@@ -64,6 +66,14 @@ struct GetImportOptions {
 struct PESectionIterator : asp::iter::Iter<PESectionIterator, PESection> {
     PESectionIterator(PEModule& module) : m_module(module) {}
     std::optional<PESection> next();
+private:
+    PEModule& m_module;
+    size_t m_idx = 0;
+};
+
+struct PEExportIterator : asp::iter::Iter<PEExportIterator, PEExport> {
+    PEExportIterator(PEModule& module) : m_module(module) {}
+    std::optional<PEExport> next();
 private:
     PEModule& m_module;
     size_t m_idx = 0;
@@ -159,6 +169,14 @@ inline std::optional<PESection> PESectionIterator::next() {
     }
 
     return m_module.getSectionByIndex(m_idx++);
+}
+
+inline std::optional<PEExport> PEExportIterator::next() {
+    if (m_idx >= m_module.getExportCount()) {
+        return std::nullopt;
+    }
+
+    return m_module.getExportByIndex(m_idx++);
 }
 
 inline std::optional<PEImport> PEImportIterator::next() {

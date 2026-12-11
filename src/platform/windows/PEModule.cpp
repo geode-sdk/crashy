@@ -43,6 +43,11 @@ struct Export {
         return functionRva < other.functionRva;
     }
 
+    std::string_view getRawSymbol(Address base) const {
+        if (symbolRva == 0) return "";
+        return base.add(symbolRva).ptr<const char>();
+    }
+
     std::string_view resolveSymbol(Demangler& demangler, Address base) {
         if (symbolRva == 0) return "";
         if (!symbol.empty()) {
@@ -275,6 +280,7 @@ struct PEModule::Impl {
         PEExport result {
             .functionRva = exp->functionRva,
             .symbolRva = exp->symbolRva,
+            .rawSymbol = exp->getRawSymbol(m_base),
         };
 
         if (options.resolve) {
