@@ -62,11 +62,32 @@ struct Export {
 
 struct Import {
     std::string_view dllName;
-    std::string_view name;
+    asp::BoxedString symbol;
+    RVA symbolRva;
     RVA iltRva;
     RVA iatRva;
     uint16_t ordinal = 0;
     bool importedByOrdinal = false;
+
+    bool operator<(const Import& other) const {
+        return iatRva < other.iatRva;
+    }
+
+    std::string_view getRawSymbol(Address base) const {
+        if (symbolRva == 0) return "";
+        return base.add(symbolRva).ptr<const char>();
+    }
+
+    std::string_view resolveSymbol(Demangler& demangler, Address base) {
+        if (symbolRva == 0) return "";
+        if (!symbol.empty()) {
+            return symbol;
+        }
+
+        auto raw = base.add(symbolRva).ptr<const char>();
+        this->symbol = demangler.demangleBoxed(raw);
+        return symbol;
+    }
 };
 
 struct PEModule::Impl {
@@ -218,12 +239,15 @@ struct PEModule::Impl {
                 } else {
                     // imported by name
                     auto* ibn = m_base.add(u.AddressOfData).ptr<IMAGE_IMPORT_BY_NAME>();
-                    import.name = ibn->Name;
+                    import.symbolRva = Address{&ibn->Name[0]}.sub(m_base);
                 }
 
                 m_imports.push_back(std::move(import));
             }
         }
+
+        // sort
+        std::ranges::sort(m_imports, std::less{});
     }
 
     void acquireReference() {
@@ -276,6 +300,14 @@ struct PEModule::Impl {
         return nullptr;
     }
 
+    Import* findImportByIatRva(RVA rva) {
+        auto it = std::ranges::lower_bound(this->imports(), rva, std::less{}, &Import::iatRva);
+        if (it == m_imports.end() || it->iatRva != rva) {
+            return nullptr;
+        }
+        return &*it;
+    }
+
     std::optional<PEExport> convertExport(Export* exp, const GetExportOptions& options) {
         if (!exp) return std::nullopt;
 
@@ -297,12 +329,17 @@ struct PEModule::Impl {
 
         PEImport result {
             .dllName = imp->dllName,
-            .symbolName = imp->name,
+            .rawSymbol = imp->getRawSymbol(m_base),
+            .symbolRva = imp->symbolRva,
             .iltRva = imp->iltRva,
             .iatRva = imp->iatRva,
             .ordinal = imp->ordinal,
             .importedByOrdinal = imp->importedByOrdinal,
         };
+
+        if (options.resolve) {
+            result.symbol = imp->resolveSymbol(m_demangler, m_base);
+        }
 
         return result;
     }
@@ -319,7 +356,7 @@ struct PEModule::Impl {
 
 private:
     std::vector<Export> m_exports;
-    std::vector<Import> m_imports;
+    std::vector<Import> m_imports; // sorted by IAT RVA
 };
 
 // boy here we go
@@ -484,14 +521,17 @@ std::optional<PEExport> PEModule::getExportByRvaInside(RVA rva, const GetExportO
 }
 
 size_t PEModule::getImportCount() const {
-    m_impl->parseImports();
     return m_impl->imports().size();
 }
 
 std::optional<PEImport> PEModule::getImportByIndex(size_t index, const GetImportOptions& options) {
-    m_impl->parseImports();
     if (index >= m_impl->imports().size()) return std::nullopt;
     return m_impl->convertImport(&m_impl->imports()[index], options);
+}
+
+std::optional<PEImport> PEModule::getImportByIatRva(RVA rva, const GetImportOptions& options) {
+    auto* e = m_impl->findImportByIatRva(rva);
+    return m_impl->convertImport(e, options);
 }
 
 size_t PEModule::getSectionCount() const {

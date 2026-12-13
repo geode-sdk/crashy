@@ -40,8 +40,12 @@ struct PEExport {
 struct PEImport {
     /// The name of the DLL that this symbol is imported from. Cannot be empty.
     std::string_view dllName;
-    /// The name of the symbol. Can only be empty when imported by ordinal.
-    std::string_view symbolName;
+    /// Resolved & demangled symbol, if not imported by ordinal and resolution is enabled.
+    std::string_view symbol;
+    /// Raw symbol string, if not imported by ordinal.
+    std::string_view rawSymbol;
+    /// RVA of the raw symbol string in the DLL, or 0 if not available
+    RVA symbolRva;
     /// RVA of this slot in the ILT
     RVA iltRva;
     /// RVA of this slot in the IAT
@@ -49,7 +53,7 @@ struct PEImport {
     /// The ordinal of the imported function, if imported by ordinal. 0 if not available.
     uint16_t ordinal = 0;
     /// Whether this symbol is imported by ordinal. If `true` then ordinal must be nonzero.
-    /// If `false`, then `symbolName` must be non-empty.
+    /// If `false`, then `rawSymbol` must be non-empty.
     bool importedByOrdinal = false;
 };
 
@@ -128,9 +132,11 @@ struct CRASHY_DLL PEModule {
     }
 
     size_t getImportCount() const;
-    /// Gets the import by its index. Imports are sorted by address ascending.
+    /// Gets the import by its index. Imports are sorted by IAT RVA ascending.
     std::optional<PEImport> getImportByIndex(size_t index, const GetImportOptions& options = {});
-    /// Returns an iterator over all imports in this module. Imports are sorted by address ascending.
+    /// Gets an import by the IAT RVA.
+    std::optional<PEImport> getImportByIatRva(RVA rva, const GetImportOptions& options = {});
+    /// Returns an iterator over all imports in this module. Imports are sorted by IAT RVA ascending.
     PEImportIterator imports() {
         return PEImportIterator(*this);
     }
