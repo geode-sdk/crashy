@@ -3,7 +3,8 @@
 #include <util/debug.hpp>
 #include <cxxabi.h>
 #include <unistd.h>
-#include <signal.h>
+#include <csignal>
+#include <cstring>
 #include <cstdlib>
 
 namespace crashy {

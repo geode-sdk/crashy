@@ -8,6 +8,7 @@
 
 namespace crashy {
 
+// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 static asp::SpinLock<CrashHandler*> g_handler;
 
 struct StackOverflowGuard {

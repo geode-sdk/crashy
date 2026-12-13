@@ -44,7 +44,7 @@ void DisasmProvider::provide(CrashContext& ctx, ReportBuilder& report) {
 
     std::string text;
 
-    auto image = ctx.imageFor(address);
+    // auto image = ctx.imageFor(address);
     // if (image) {
     //     text += fmt::format("{}:\n", image->shortName());
     // }

@@ -13,7 +13,7 @@ namespace crashy {
 
 // 128 kb stack, should be plenty
 // this is mmaped so actual ram usage is very little, better to allocate too much than too little
-static constexpr size_t ALT_STACK_SIZE = 128 * 1024;
+static constexpr size_t ALT_STACK_SIZE = 128uz * 1024;
 
 // scary
 static UnixBackend* g_backend;
@@ -56,7 +56,7 @@ ExceptionKind UnixBackend::signalToExceptionKind(int signal, siginfo_t* info, uc
 
         case SIGFPE: return ExceptionKind::FloatingPoint;
         case SIGILL: return ExceptionKind::IllegalInstruction;
-        case SIGTERM: return ExceptionKind::Abort;
+        case SIGTERM:
         case SIGABRT: return ExceptionKind::Abort;
         case SIGTRAP: return ExceptionKind::Breakpoint;
         default: return ExceptionKind::Other;

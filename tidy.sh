@@ -1,0 +1,1 @@
+run-clang-tidy -p build -j "$(nproc)" -quiet -source-filter="^$PWD/src/"

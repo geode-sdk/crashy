@@ -35,7 +35,7 @@ T debugUnwrap(geode::Result<T, E> result) {
 /// When debugging, this will print an error and trigger a breakpoint on failure.
 /// In release, this will ignore the result.
 template <typename T, typename E>
-void debugCheck(geode::Result<T, E> result) {
+void debugCheck(const geode::Result<T, E>& result) {
     if (result) {
         return;
     }
