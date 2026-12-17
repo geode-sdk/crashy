@@ -193,6 +193,10 @@ static std::string buildStackSection(CrashContext& ctx) {
     std::string out;
 
     for (auto& frame : ctx.frames) {
+        if (frame.isHidden()) {
+            continue;
+        }
+
         out += fmt::format("- {}\n", frame.toString());
     }
 

@@ -88,12 +88,25 @@ struct CRASHY_DLL StackFrame {
     /// Custom application data that can be set via Symbolizer.
     void* userData = nullptr;
 
+    /// Opaque flags for this stack frame. Should only be modified/checked with the helper methods.
+    uint32_t flags = 0;
+
     /// Returns the offset of the instruction pointer from the base of the image.
     /// If the image is unknown, returns 0.
     RVA imageOffset() const;
 
-    /// Formats the stack frame into a neat string format
+    /// Formats the stack frame into a neat string format like `module.dll + 0x1234 (symbol + 0x56) | file.cpp:123 [description]`.
     std::string toString() const;
+
+
+    /// Sets an 'inline' flag for this stack frame, indicating that it is a synthetic stack frame and wasn't an actual part of the stack.
+    void setInline(bool isInline);
+    /// Gets the 'inline' flag for this stack frame
+    bool isInline() const;
+    /// Sets whether this frame should be hidden in the stack trace. This is useful for some internal frames that shouldn't be shown to the user.
+    void setHidden(bool isHidden);
+    /// Gets whether this frame should be hidden in the stack trace.
+    bool isHidden() const;
 };
 
 struct CRASHY_DLL Register {

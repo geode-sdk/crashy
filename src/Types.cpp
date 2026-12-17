@@ -6,6 +6,9 @@
 
 namespace crashy {
 
+static constexpr uint32_t FRAME_FLAG_INLINE = 1 << 0;
+static constexpr uint32_t FRAME_FLAG_HIDDEN = 1 << 1;
+
 std::string_view format_as(ExceptionKind kind) {
     switch (kind) {
         case ExceptionKind::AccessViolation: return "Access Violation";
@@ -93,6 +96,34 @@ std::string StackFrame::toString() const {
     }
 
     return out;
+}
+
+static void applyFlag(uint32_t& flags, uint32_t mask, bool value) {
+    if (value) {
+        flags |= mask;
+    } else {
+        flags &= ~mask;
+    }
+}
+
+static bool getFlag(uint32_t flags, uint32_t mask) {
+    return (flags & mask) != 0;
+}
+
+void StackFrame::setInline(bool isInline) {
+    applyFlag(flags, FRAME_FLAG_INLINE, isInline);
+}
+
+bool StackFrame::isInline() const {
+    return getFlag(flags, FRAME_FLAG_INLINE);
+}
+
+void StackFrame::setHidden(bool isHidden) {
+    applyFlag(flags, FRAME_FLAG_HIDDEN, isHidden);
+}
+
+bool StackFrame::isHidden() const {
+    return getFlag(flags, FRAME_FLAG_HIDDEN);
 }
 
 std::string Register::toString() const {
